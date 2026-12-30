@@ -1,0 +1,50 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: timetable-db
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-timetable}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-timetable}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - timetable_pgdata:/var/lib/postgresql/data
+      - ./infra/db/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-timetable} -d ${POSTGRES_DB:-timetable}"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  loader:
+    build: ./infra/db/loader
+    container_name: timetable-loader
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGHOST: db
+      PGPORT: "5432"
+      PGDATABASE: ${POSTGRES_DB:-timetable}
+      PGUSER: ${POSTGRES_USER:-timetable}
+      PGPASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      DATA_DIR: /datasets/institutional
+    volumes:
+      - ./datasets:/datasets:ro
+
+  adminer:
+    image: adminer:5
+    container_name: timetable-adminer
+    profiles: ["tools"]
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      ADMINER_DEFAULT_SERVER: db
+      ADMINER_DESIGN: dracula
+    ports:
+      - "8080:8080"
+
+volumes:
+  timetable_pgdata:

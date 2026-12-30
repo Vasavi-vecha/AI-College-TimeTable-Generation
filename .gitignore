@@ -1,0 +1,27 @@
+# local secrets
+.env
+
+# python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# node / frontend
+node_modules/
+dist/
+build/
+.vite/
+
+# editors / os
+.vscode/
+.idea/
+.DS_Store/
+Thumbs.db
+
+# logs and scratch output
+*.log
+tmp/

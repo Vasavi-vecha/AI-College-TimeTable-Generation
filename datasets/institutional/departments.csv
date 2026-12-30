@@ -1,0 +1,4 @@
+department_id,department_name,department_code,record_source
+1,Computer Science and Engineering,CSE,generated-v1
+2,Electronics and Communication Engineering,ECE,generated-v1
+3,Mechanical Engineering,MEC,generated-v1

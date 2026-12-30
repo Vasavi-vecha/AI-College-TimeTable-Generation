@@ -1,0 +1,31 @@
+Generated dataset creation and reference-timetable validation
+====================================================================
+record_source tag          : generated-v1
+departments                 : 3
+faculty                     : 60
+academic years covered      : 4 (sections span years 1-4)
+sections                    : 24
+subjects                    : 45 (lab subjects: 21)
+classrooms                  : 25
+labs                        : 12
+working days / periods/day  : 5 / 8
+section_subject offerings   : 90
+reference entries           : 336 (theory 294, lab 42)
+periods scheduled in total  : 378
+max section weekly load     : 17 of 40 slots
+max faculty weekly load     : 10 (tightest cap 14)
+room utilization (reference): 0.255
+faculty with unavailability : 12
+rooms with unavailability   : 4
+
+Hard-constraint validation of reference timetable: PASSED
+  - zero faculty / room / section double bookings
+  - weekly theory and practical coverage equals requirements for every offering
+  - lab sessions occupy 2 consecutive periods without crossing the lunch break
+  - room capacity, room type and lab equipment match every session
+  - faculty teach only subjects they are mapped to
+  - faculty daily and weekly workload caps respected
+  - faculty and room unavailability windows never overlap scheduled sessions
+
+All rows are generated sample records for development and testing;
+they do not describe any real institution or person.

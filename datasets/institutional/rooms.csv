@@ -1,0 +1,38 @@
+room_id,room_name,room_type,capacity,equipment,department_id,building,record_source
+1,A-101,classroom,56,,1,Academic Block A,generated-v1
+2,A-102,classroom,62,,1,Academic Block A,generated-v1
+3,A-103,classroom,62,,1,Academic Block A,generated-v1
+4,A-104,classroom,68,,1,Academic Block A,generated-v1
+5,A-105,classroom,68,,1,Academic Block A,generated-v1
+6,A-106,classroom,75,,1,Academic Block A,generated-v1
+7,A-107,classroom,75,,1,Academic Block A,generated-v1
+8,A-108,classroom,90,,1,Academic Block A,generated-v1
+9,A-109,classroom,90,,1,Academic Block A,generated-v1
+10,B-101,classroom,56,,2,Academic Block B,generated-v1
+11,B-102,classroom,62,,2,Academic Block B,generated-v1
+12,B-103,classroom,62,,2,Academic Block B,generated-v1
+13,B-104,classroom,68,,2,Academic Block B,generated-v1
+14,B-105,classroom,68,,2,Academic Block B,generated-v1
+15,B-106,classroom,75,,2,Academic Block B,generated-v1
+16,B-107,classroom,75,,2,Academic Block B,generated-v1
+17,B-108,classroom,90,,2,Academic Block B,generated-v1
+18,C-101,classroom,90,,3,Academic Block C,generated-v1
+19,C-102,classroom,56,,3,Academic Block C,generated-v1
+20,C-103,classroom,62,,3,Academic Block C,generated-v1
+21,C-104,classroom,62,,3,Academic Block C,generated-v1
+22,C-105,classroom,68,,3,Academic Block C,generated-v1
+23,C-106,classroom,68,,3,Academic Block C,generated-v1
+24,C-107,classroom,75,,3,Academic Block C,generated-v1
+25,C-108,classroom,75,,3,Academic Block C,generated-v1
+26,Computer Lab 1,lab,62,computer-lab,1,Academic Block A,generated-v1
+27,Computer Lab 2,lab,66,computer-lab,1,Academic Block A,generated-v1
+28,Computer Lab 3,lab,66,computer-lab,1,Academic Block A,generated-v1
+29,Computer Lab 4,lab,66,computer-lab,1,Academic Block A,generated-v1
+30,Computer Lab 5,lab,72,computer-lab,1,Academic Block A,generated-v1
+31,Electronics Lab 1,lab,72,electronics-lab,2,Academic Block B,generated-v1
+32,Electronics Lab 2,lab,72,electronics-lab,2,Academic Block B,generated-v1
+33,Electronics Lab 3,lab,62,electronics-lab,2,Academic Block B,generated-v1
+34,Electronics Lab 4,lab,72,electronics-lab,2,Academic Block B,generated-v1
+35,Workshop Lab 1,lab,66,workshop-lab,3,Academic Block C,generated-v1
+36,Workshop Lab 2,lab,62,workshop-lab,3,Academic Block C,generated-v1
+37,Workshop Lab 3,lab,62,workshop-lab,3,Academic Block C,generated-v1
