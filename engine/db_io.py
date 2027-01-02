@@ -160,7 +160,7 @@ def emit_csv(entries, path):
         w.writeheader()
         for e in entries:
             row = dict(e)
-            row.setdefault("record_source", "optimized-brute-force-v1")
+            row.setdefault("record_source", "cp-sat-v1")
             w.writerow({c: row.get(c, "") for c in cols})
     return path
 
@@ -214,7 +214,7 @@ def write_results(conn, entries, runtime_seconds, violations, diagnostics, algor
                             e["end_period"],
                             e["duration"],
                             e["session_type"],
-                            e.get("record_source", "optimized-brute-force-v1"),
+                            e.get("record_source", "cp-sat-v1"),
                         )
                         for e in entries
                     ],

@@ -28,7 +28,7 @@ from fastapi.responses import FileResponse
 from fastapi.middleware.cors import CORSMiddleware
 from psycopg.types.json import Jsonb
 
-from engine import cp_sat_solver, db_io, solver, validate
+from engine import cp_sat_solver, db_io, validate
 from backend.excel_export import export_timetable_xlsx
 from backend.dataset_loader import load_uploaded_dataset
 
@@ -54,7 +54,7 @@ app.add_middleware(
 
 CSV_OUTPUT = os.environ.get("ENGINE_CSV_OUTPUT", "/app/engine/output/brute_force_timetable.csv")
 XLSX_OUTPUT = os.environ.get("ENGINE_XLSX_OUTPUT", "/app/engine/output/timetable.xlsx")
-SUPPORTED_ALGORITHMS = {"optimized-brute-force", "cp-sat"}
+SUPPORTED_ALGORITHMS = {"cp-sat"}
 DATASET_LOCK = threading.RLock()
 
 
@@ -63,9 +63,9 @@ def connect():
 
 
 def _solve(ins, algorithm, time_limit=None):
-    if algorithm == "cp-sat":
-        return cp_sat_solver.solve(ins, time_limit=time_limit)
-    return solver.solve(ins, time_limit=time_limit)
+    if algorithm != "cp-sat":
+        raise ValueError("only cp-sat is supported")
+    return cp_sat_solver.solve(ins, time_limit=time_limit)
 
 
 def _run_job(job_id: int):
@@ -133,7 +133,7 @@ def health():
 def generate(algorithm: str = "cp-sat"):
     algorithm = algorithm.lower().strip()
     if algorithm not in SUPPORTED_ALGORITHMS:
-        raise HTTPException(status_code=400, detail="algorithm must be cp-sat or optimized-brute-force")
+        raise HTTPException(status_code=400, detail="only cp-sat is supported")
 
     conn = connect()
     try:

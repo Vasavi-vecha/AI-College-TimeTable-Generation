@@ -197,7 +197,7 @@ curl http://localhost:8000/api/timetable/jobs/1
 
 Wait until the status is `succeeded`. A status of `infeasible` means the uploaded requirements cannot all fit in the configured periods, rooms, or faculty availability; the response includes `violations` and `diagnostics` explaining the result.
 
-The application uses the CP-SAT constraint solver by default. CP-SAT combines constraint propagation, SAT conflict learning, presolve, parallel search, and large-neighborhood search for this type of scheduling problem. The legacy `optimized-brute-force` solver remains available for comparison through the API.
+The backend uses the CP-SAT constraint solver. CP-SAT combines constraint propagation, SAT conflict learning, presolve, parallel search, and large-neighborhood search for this type of scheduling problem.
 
 See the full explanation in [Algorithm Comparison](./ALGORITHM_COMPARISON.md).
 

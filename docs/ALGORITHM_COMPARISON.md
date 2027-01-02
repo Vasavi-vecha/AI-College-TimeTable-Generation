@@ -86,6 +86,6 @@ The solver can then use:
 
 The frontend uses `cp-sat` by default.
 
-The backend keeps `optimized-brute-force` as a fallback/comparison option through the API.
+The backend API and frontend use `cp-sat` for generation. The older recursive solver source remains in the repository as historical/reference code, but it is no longer used by the backend generation path.
 
 The default algorithm is configured in [`backend/main.py`](../backend/main.py). The CP-SAT dependency is declared in [`backend/requirements.txt`](../backend/requirements.txt).
