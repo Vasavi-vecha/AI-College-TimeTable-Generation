@@ -18,7 +18,7 @@ type Entry = {
   faculty_name: string;
   room_name: string;
 };
-type Job = { job_id: number; status: string; diagnostics?: Record<string, unknown>; violations?: unknown[]; runtime_seconds?: number };
+type Job = { job_id: number; status: string; algorithm?: string; diagnostics?: Record<string, unknown>; violations?: unknown[]; runtime_seconds?: number };
 type UploadResult = {
   job_id: number;
   status: "queued";
@@ -113,7 +113,7 @@ function App() {
     form.append("file", datasetFile);
     try {
       const result = await request<UploadResult>("/api/timetable/datasets/upload", { method: "POST", body: form });
-      setJob({ job_id: result.job_id, status: result.status, diagnostics: { dataset_name: result.dataset_name } });
+      setJob({ job_id: result.job_id, status: result.status, algorithm: "cp-sat", diagnostics: { dataset_name: result.dataset_name, algorithm: "cp-sat" } });
       setDatasetMessage(`${result.dataset_name} uploaded. Processing and timetable generation started automatically.`);
       setDatasetFile(null);
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Unable to upload dataset."); }
@@ -129,13 +129,13 @@ function App() {
   }, [filterId, versionId, view]);
 
   return <main className="shell">
-    <header className="hero"><div><p className="eyebrow">COLLEGE OPERATIONS</p><h1>Timetable command center</h1><p className="subtitle">Generate, inspect, and export the latest schedule from the FastAPI service.</p></div><span className={`status ${health}`}><i /> API {health}</span></header>
+    <header className="hero"><div><p className="eyebrow">COLLEGE OPERATIONS</p><h1>Timetable command center</h1><p className="subtitle">Generate, inspect, and export the latest schedule using the CP-SAT solver.</p></div><div className="hero-status"><span className="algorithm">CP-SAT</span><span className={`status ${health}`}><i /> API {health}</span></div></header>
     <section className="controls panel">
       <div className="tabs">{(["master", "faculty", "section", "room"] as View[]).map(item => <button className={view === item ? "active" : ""} key={item} onClick={() => setView(item)}>{item[0].toUpperCase() + item.slice(1)}</button>)}</div>
       <div className="form-row">{view !== "master" && <label>{view} id<input value={filterId} onChange={event => setFilterId(event.target.value)} inputMode="numeric" placeholder="e.g. 1" /></label>}<label>version id (optional)<input value={versionId} onChange={event => setVersionId(event.target.value)} inputMode="numeric" placeholder="latest" /></label><button className="primary" onClick={() => void loadView()} disabled={busy}>↻ {busy ? "Loading" : "Load view"}</button><a className="download" href={exportUrl}>⇩ Export Excel</a></div>
     </section>
     <section className="upload panel"><div><h2>Upload a dataset</h2><p>Upload a ZIP containing the institutional CSV files. The backend replaces the active dataset and generates a timetable.</p></div><div className="upload-row"><input className="file-input" type="file" accept=".zip,application/zip" onChange={event => setDatasetFile(event.target.files?.[0] ?? null)} disabled={busy || job?.status === "queued" || job?.status === "running"} /><button className="primary" onClick={() => void uploadDataset()} disabled={busy || !datasetFile || job?.status === "queued" || job?.status === "running"}>{busy ? "Uploading…" : job?.status === "queued" || job?.status === "running" ? "Processing…" : "Upload and generate"}</button></div>{datasetMessage && <p className="success">✓ {datasetMessage}</p>}</section>
-    <section className="actions panel"><div><h2>Generation</h2><p>Runs the backend solver asynchronously, then you can reload the view.</p></div><button className="primary" onClick={() => void generate()} disabled={busy || job?.status === "running" || job?.status === "queued"}>Generate timetable</button>{job && <div className="job"><strong>Job #{job.job_id}</strong><span className={`job-status ${job.status}`}>{job.status}</span>{job.runtime_seconds != null && <small>{job.runtime_seconds.toFixed(2)}s</small>}</div>}</section>
+    <section className="actions panel"><div><h2>Generation</h2><p>CP-SAT runs asynchronously with hard faculty, room, section, availability, and period constraints.</p></div><button className="primary" onClick={() => void generate()} disabled={busy || job?.status === "running" || job?.status === "queued"}>Generate timetable</button>{job && <div className="job"><strong>Job #{job.job_id}</strong><span className="algorithm">{job.algorithm || "CP-SAT"}</span><span className={`job-status ${job.status}`}>{job.status}</span>{job.runtime_seconds != null && <small>{job.runtime_seconds.toFixed(2)}s</small>}</div>}</section>
     {error && <div className="error" role="alert">{error}</div>}
     <section className="panel table-panel"><div className="table-heading"><div><h2>{view === "master" ? "Master timetable" : `${view[0].toUpperCase() + view.slice(1)} timetable`}</h2><p>{entries.length} scheduled {entries.length === 1 ? "entry" : "entries"}</p></div><button onClick={() => void loadHealth()}>Check API</button></div><div className="table-wrap"><table><thead><tr><th>Day</th><th>Periods</th><th>Section</th><th>Subject</th><th>Faculty</th><th>Room</th><th>Type</th></tr></thead><tbody>{entries.map(entry => <tr key={entry.entry_id}><td>{entry.day}</td><td>P{entry.start_period}{entry.end_period !== entry.start_period ? `–P${entry.end_period}` : ""}</td><td>{entry.section_label}</td><td><strong>{entry.subject_acronym || entry.subject_code}</strong><small>{entry.subject_name}</small></td><td>{entry.faculty_name}</td><td>{entry.room_name}</td><td><span className="tag">{entry.session_type}</span></td></tr>)}{entries.length === 0 && <tr><td className="empty" colSpan={7}>No timetable entries found. Generate a timetable or check the selected filter.</td></tr>}</tbody></table></div></section>
   </main>;
