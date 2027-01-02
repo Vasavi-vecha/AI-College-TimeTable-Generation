@@ -195,6 +195,22 @@ The response contains a `job_id`. Check processing status by replacing `1` with 
 curl http://localhost:8000/api/timetable/jobs/1
 ```
 
+### Stop all running generation jobs
+
+Use these commands if a job is taking too long or multiple uploads were started. The first command stops the backend worker threads; the SQL command marks queued/running jobs as failed; the final command starts the backend again.
+
+```cmd
+docker compose stop backend
+docker compose exec -T db psql -U timetable -d timetable -c "UPDATE generation_jobs SET status='failed', finished_at=now() WHERE status IN ('queued', 'running');"
+docker compose start backend
+```
+
+Confirm that no jobs remain active:
+
+```cmd
+docker compose exec -T db psql -U timetable -d timetable -c "SELECT job_id, status, started_at, finished_at FROM generation_jobs ORDER BY job_id DESC LIMIT 10;"
+```
+
 Wait until the status is `succeeded`. A status of `infeasible` means the uploaded requirements cannot all fit in the configured periods, rooms, or faculty availability; the response includes `violations` and `diagnostics` explaining the result.
 
 The backend uses the CP-SAT constraint solver. CP-SAT combines constraint propagation, SAT conflict learning, presolve, parallel search, and large-neighborhood search for this type of scheduling problem.
