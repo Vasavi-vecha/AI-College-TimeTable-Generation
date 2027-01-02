@@ -199,6 +199,8 @@ Wait until the status is `succeeded`. A status of `infeasible` means the uploade
 
 The application uses the CP-SAT constraint solver by default. CP-SAT combines constraint propagation, SAT conflict learning, presolve, parallel search, and large-neighborhood search for this type of scheduling problem. The legacy `optimized-brute-force` solver remains available for comparison through the API.
 
+See the full explanation in [Algorithm Comparison](./ALGORITHM_COMPARISON.md).
+
 ---
 
 ## 10. Generate a timetable from the currently loaded dataset
