@@ -209,6 +209,24 @@ docker compose up -d backend
 
 If the container is already stopped, Docker may report that no running container was found; continue with the database command and `docker compose up -d backend`.
 
+If both `docker stop` and `docker kill` hang, the Docker Desktop engine itself is unresponsive. Press `Ctrl+C`, quit Docker Desktop from the system tray, and start it again. If the tray application does not close, run PowerShell as Administrator:
+
+```powershell
+Stop-Process -Name "Docker Desktop" -Force -ErrorAction SilentlyContinue
+wsl --shutdown
+Start-Process "C:\Program Files\Docker\Docker\Docker Desktop.exe"
+```
+
+Wait until Docker Desktop reports that the engine is running, then restart the project:
+
+```cmd
+docker compose up -d db
+docker compose exec -T db psql -U timetable -d timetable -c "UPDATE generation_jobs SET status='failed', finished_at=now() WHERE status IN ('queued', 'running');"
+docker compose up -d --build backend frontend
+```
+
+Restarting Docker Desktop does not remove the PostgreSQL volume or project files.
+
 Confirm that no jobs remain active:
 
 ```cmd
