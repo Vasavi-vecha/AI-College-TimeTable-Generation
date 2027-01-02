@@ -62,6 +62,20 @@ def connect():
     return psycopg.connect(db_io.conninfo())
 
 
+def _has_uploaded_dataset():
+    conn = connect()
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT 1 FROM generation_jobs "
+                "WHERE params->>'dataset_source' LIKE 'upload-%' "
+                "AND status <> 'failed' ORDER BY job_id DESC LIMIT 1"
+            )
+            return cur.fetchone() is not None
+    finally:
+        conn.close()
+
+
 def _solve(ins, algorithm, time_limit=None):
     if algorithm != "cp-sat":
         raise ValueError("only cp-sat is supported")
@@ -134,6 +148,8 @@ def generate(algorithm: str = "cp-sat"):
     algorithm = algorithm.lower().strip()
     if algorithm not in SUPPORTED_ALGORITHMS:
         raise HTTPException(status_code=400, detail="only cp-sat is supported")
+    if not _has_uploaded_dataset():
+        raise HTTPException(status_code=409, detail="upload a dataset before generating a timetable")
 
     conn = connect()
     try:

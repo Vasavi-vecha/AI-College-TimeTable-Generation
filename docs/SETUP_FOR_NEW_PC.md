@@ -173,7 +173,7 @@ Open the application at:
 http://localhost:5173
 ```
 
-The frontend shows the API connection status and the active **CP-SAT** solver. It provides dataset upload, automatic timetable generation, timetable views, and Excel export controls.
+The frontend shows the API connection status and the active **CP-SAT** solver. It provides dataset upload, automatic timetable generation, timetable views, and Excel export controls. It intentionally starts with an empty timetable and does not display the database's predefined/reference results until a dataset ZIP is uploaded.
 
 ---
 

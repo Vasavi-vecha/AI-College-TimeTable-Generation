@@ -18,6 +18,7 @@ button, .download {
   text-decoration: none;
 }
 button:hover, .download:hover { border-color: #3987e8; }
+ .download.disabled { color: #8a96a8; background: #f7f9fc; cursor: not-allowed; }
 button:disabled { opacity: .55; cursor: not-allowed; }
 
 .shell { width: min(1240px, calc(100% - 32px)); margin: 0 auto; padding: 44px 0 72px; }
