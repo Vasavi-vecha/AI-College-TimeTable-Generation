@@ -9,7 +9,7 @@ subjects                    : 45 (lab subjects: 21)
 classrooms                  : 25
 labs                        : 12
 working days / periods/day  : 5 / 7
-daily breaks                : 11:10-11:25 and 13:10-14:10 (lunch)
+daily breaks                : 10:10-10:20, 11:10-13:10 (lunch), and 14:50-15:00
 section_subject offerings   : 90
 reference entries           : 654 (theory 612, lab 42)
 periods scheduled in total  : 696

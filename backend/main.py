@@ -28,7 +28,7 @@ from fastapi.responses import FileResponse
 from fastapi.middleware.cors import CORSMiddleware
 from psycopg.types.json import Jsonb
 
-from engine import cp_sat_solver, db_io, validate
+from engine import db_io, dispatcher, validate
 from backend.excel_export import export_timetable_xlsx
 from backend.dataset_loader import load_uploaded_dataset
 
@@ -52,9 +52,9 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-CSV_OUTPUT = os.environ.get("ENGINE_CSV_OUTPUT", "/app/engine/output/brute_force_timetable.csv")
+CSV_OUTPUT = os.environ.get("ENGINE_CSV_OUTPUT", "/app/engine/output/timetable.csv")
 XLSX_OUTPUT = os.environ.get("ENGINE_XLSX_OUTPUT", "/app/engine/output/timetable.xlsx")
-SUPPORTED_ALGORITHMS = {"cp-sat"}
+SUPPORTED_ALGORITHMS = dispatcher.SUPPORTED_ALGORITHMS
 DATASET_LOCK = threading.RLock()
 
 
@@ -90,9 +90,7 @@ def _has_active_generation():
 
 
 def _solve(ins, algorithm, time_limit=None):
-    if algorithm != "cp-sat":
-        raise ValueError("only cp-sat is supported")
-    return cp_sat_solver.solve(ins, time_limit=time_limit)
+    return dispatcher.solve(ins, algorithm=algorithm, time_limit=time_limit)
 
 
 def _run_job(job_id: int):
@@ -157,8 +155,8 @@ def health():
 
 
 @app.post("/api/timetable/generate")
-def generate(algorithm: str = "cp-sat"):
-    algorithm = algorithm.lower().strip()
+def generate(algorithm: str | None = None):
+    algorithm = (algorithm or dispatcher.default_algorithm()).lower().strip()
     if algorithm not in SUPPORTED_ALGORITHMS:
         raise HTTPException(status_code=400, detail="only cp-sat is supported")
     if not _has_uploaded_dataset():
@@ -213,6 +211,7 @@ def _version_filter(version_id):
 
 ENTRY_SELECT = (
     "SELECT e.entry_id, e.day, e.start_period, e.end_period, e.session_type, "
+    "       ps.start_time AS start_time, pe.end_time AS end_time, "
     "       e.section_id, e.subject_id, s.section_label, sub.subject_name, "
     "       sub.subject_code, sub.subject_acronym, sub.subject_sub_acronym, "
     "       f.name AS faculty_name, r.room_name "
@@ -221,6 +220,8 @@ ENTRY_SELECT = (
     "JOIN subjects sub ON sub.subject_id = e.subject_id "
     "JOIN faculty f    ON f.faculty_id   = e.faculty_id "
     "JOIN rooms r      ON r.room_id       = e.room_id "
+    "JOIN periods ps   ON ps.day = e.day AND ps.period_number = e.start_period "
+    "JOIN periods pe   ON pe.day = e.day AND pe.period_number = e.end_period "
     "WHERE e.version_id = {v} {{extra}} ORDER BY e.day, e.start_period, e.entry_id"
 )
 
@@ -315,10 +316,11 @@ def _run_upload_job(job_id: int, zip_path: str, record_source: str, dataset_name
             ins = db_io.load_inputs(conn)
             conn.commit()
 
-            entries, stats = _solve(ins, "cp-sat")
+            algorithm = dispatcher.default_algorithm()
+            entries, stats = _solve(ins, algorithm)
             violations = validate.validate(ins, entries)
             diagnostics = {
-                "algorithm": "cp-sat",
+                "algorithm": algorithm,
                 "dataset_source": record_source,
                 "dataset_name": dataset_name,
                 "uploaded_row_counts": counts,
@@ -342,7 +344,7 @@ def _run_upload_job(job_id: int, zip_path: str, record_source: str, dataset_name
                 stats["runtime_seconds"],
                 violations,
                 diagnostics,
-                algorithm="cp-sat",
+                algorithm=algorithm,
                 job_id=job_id,
                 csv_path=csv_path,
             )
@@ -398,7 +400,7 @@ def upload_dataset(file: UploadFile = File(...)):
                         cur.execute(
                             "INSERT INTO generation_jobs (status, params) VALUES ('queued', %s) RETURNING job_id",
                             (Jsonb({
-                                "algorithm": "cp-sat",
+                                "algorithm": dispatcher.default_algorithm(),
                                 "dataset_source": record_source,
                                 "dataset_name": file.filename,
                             }),),

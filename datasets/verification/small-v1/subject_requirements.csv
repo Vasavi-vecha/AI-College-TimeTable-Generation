@@ -1,0 +1,9 @@
+subject_id,section_id,theory_hours,practical_hours,theory_session_duration,practical_session_duration,session_duration,record_source
+1,1,4,0,1,0,1,small-v1
+2,1,3,2,1,2,2,small-v1
+3,1,4,0,1,0,1,small-v1
+4,1,3,0,1,0,1,small-v1
+1,2,4,0,1,0,1,small-v1
+2,2,3,2,1,2,2,small-v1
+3,2,4,0,1,0,1,small-v1
+5,2,3,0,1,0,1,small-v1

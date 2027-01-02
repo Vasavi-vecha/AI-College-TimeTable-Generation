@@ -1,0 +1,5 @@
+room_id,room_type,equipment,record_source
+1,classroom,,small-v1
+2,classroom,,small-v1
+3,classroom,,small-v1
+4,lab,computer-lab,small-v1

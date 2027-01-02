@@ -1,33 +1,35 @@
 """Command-line entry point for the generation agent.
 
 Runs the full pipeline against PostgreSQL:
-load inputs -> CP-SAT solve -> independent validation -> store draft
-version + job/report rows -> emit CSV.
+load inputs -> solve (greedy+repair anneal engine or CP-SAT) -> independent
+validation -> store draft version + job/report rows -> emit CSV.
 
 Usage (inside the repository Docker network):
   docker compose run --rm backend python -m engine.cli
+  ENGINE_DEFAULT_ALGORITHM=cp-sat docker compose run --rm backend python -m engine.cli
 """
 
 import os
 
 import psycopg
 
-from engine import cp_sat_solver, db_io, validate
+from engine import db_io, dispatcher, validate
 
 OUTPUT_CSV = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-                          "engine", "output", "cp_sat_timetable.csv")
+                          "engine", "output", "timetable.csv")
 
 
-def run_pipeline(conn=None, csv_path=None):
+def run_pipeline(conn=None, csv_path=None, algorithm=None):
     own_conn = conn is None
     if own_conn:
         conn = psycopg.connect(db_io.conninfo())
     try:
+        algorithm = algorithm or dispatcher.default_algorithm()
         ins = db_io.load_inputs(conn)
-        entries, stats = cp_sat_solver.solve(ins)
+        entries, stats = dispatcher.solve(ins, algorithm=algorithm)
         violations = validate.validate(ins, entries)
         diagnostics = {
-            "algorithm": "cp-sat",
+            "algorithm": algorithm,
             "sessions": stats["sessions"],
             "entries_placed": stats["entries"],
             "attempts": stats["attempts"],
@@ -42,7 +44,7 @@ def run_pipeline(conn=None, csv_path=None):
         conn.commit()
         result = db_io.write_results(
             conn, entries, stats["runtime_seconds"], violations, diagnostics,
-            algorithm="cp-sat", csv_path=path,
+            algorithm=algorithm, csv_path=path,
         )
         result["diagnostics"] = diagnostics
         return result
@@ -53,7 +55,8 @@ def run_pipeline(conn=None, csv_path=None):
 
 def main():
     result = run_pipeline()
-    print("CP-SAT generation run")
+    print("Timetable generation run")
+    print("  algorithm     :", result["diagnostics"]["algorithm"])
     print("  job_id        :", result["job_id"])
     print("  version_id    :", result["version_id"])
     print("  version label :", result["label"])

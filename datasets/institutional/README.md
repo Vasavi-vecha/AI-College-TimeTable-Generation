@@ -23,7 +23,7 @@ is ever loaded, keep it in its own area with access restricted and authorization
 | Classrooms | 25 (Academic Blocks A/B/C, rooms A-101 onward) |
 | Laboratories | 12 (5 Computer Labs, 4 Electronics Labs, 3 Workshop Labs) |
 | Working days | 5 (Mon-Fri) |
-| Periods per day | 7 (short break 11:10-11:25; lunch 13:10-14:10) |
+| Periods per day | 7 (10-minute breaks after periods 2 and 5; lunch 11:10-13:10) |
 
 ## Files
 

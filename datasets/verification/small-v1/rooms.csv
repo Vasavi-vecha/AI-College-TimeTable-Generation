@@ -1,0 +1,5 @@
+room_id,room_name,room_type,capacity,equipment,department_id,building,record_source
+1,A-201,classroom,35,,1,Block A,small-v1
+2,A-202,classroom,40,,1,Block A,small-v1
+3,A-203,classroom,30,,1,Block A,small-v1
+4,Computer Lab 1,lab,40,computer-lab,1,Block B,small-v1

@@ -37,12 +37,15 @@ DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri"]
 PERIODS_PER_DAY = 7
 PERIOD_TIMES = {
     1: ("08:30", "09:20"),
-    2: ("09:25", "10:15"),
+    # Two classes share a block; the 10-minute break follows period 2.
+    2: ("09:20", "10:10"),
     3: ("10:20", "11:10"),
-    4: ("11:25", "12:15"),  # short break 11:10-11:25
-    5: ("12:20", "13:10"),
-    6: ("14:10", "15:00"),  # lunch break 13:10-14:10
-    7: ("15:05", "15:55"),
+    # Fixed lunch break: 11:10-13:10.
+    4: ("13:10", "14:00"),
+    5: ("14:00", "14:50"),
+    # Two more classes share a block; the 10-minute break follows period 5.
+    6: ("15:00", "15:50"),
+    7: ("15:50", "16:40"),
 }
 # A 2-period lab block may not cross the lunch break or the end of the day.
 LAB_STARTS = [1, 2, 4, 6]
@@ -540,7 +543,7 @@ summary = [
     f"classrooms                  : {sum(CLASSROOM_PER_DEPT.values())}",
     f"labs                        : {sum(LAB_PER_DEPT.values())}",
     f"working days / periods/day  : {len(DAYS)} / {PERIODS_PER_DAY}",
-    "daily breaks                : 11:10-11:25 and 13:10-14:10 (lunch)",
+    "daily breaks                : 10:10-10:20, 11:10-13:10 (lunch), and 14:50-15:00",
     f"section_subject offerings   : {len(section_subjects)}",
     f"reference entries           : {len(entries)} (theory {len(theory_entries)}, lab {len(lab_entries)})",
     f"periods scheduled in total  : {sum(e['duration'] for e in entries)}",

@@ -1,0 +1,9 @@
+section_id,subject_id,faculty_id,weekly_hours,record_source
+1,1,1,4,small-v1
+1,2,2,5,small-v1
+1,3,3,4,small-v1
+1,4,4,3,small-v1
+2,1,1,4,small-v1
+2,2,2,5,small-v1
+2,3,3,4,small-v1
+2,5,5,3,small-v1

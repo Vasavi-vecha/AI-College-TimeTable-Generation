@@ -33,6 +33,7 @@ class Inputs:
         self.days = []                       # ordered working day names
         self.max_period_by_day = {}          # day -> highest period number
         self.contiguous_next = {}            # day -> set(p) meaning p -> p+1 has no break gap
+        self.periods_by_day = {}             # day -> ordered period numbers that exist
         self.valid_starts = {}               # (day, block_len) -> set of valid start periods
         self.sections = {}                   # section_id -> dict
         self.subjects = {}                   # subject_id -> dict
@@ -60,8 +61,10 @@ def _period_contiguity(rows):
         by_day[day].append((number, start, end))
     contiguous_next = {}
     max_period = {}
+    periods_by_day = {}
     for day, items in by_day.items():
         items.sort()
+        periods_by_day[day] = [number for number, _s, _e in items]
         max_period[day] = items[-1][0]
         nxt = set()
         for (n1, _s1, e1), (n2, s2, _e2) in zip(items, items[1:]):
@@ -71,7 +74,7 @@ def _period_contiguity(rows):
                 if start_min - end_min <= 10:
                     nxt.add(n1)
         contiguous_next[day] = nxt
-    return days, contiguous_next, max_period
+    return days, contiguous_next, max_period, periods_by_day
 
 
 def valid_block_starts(inputs, day, length):
@@ -95,7 +98,8 @@ def load_inputs(conn):
     with conn.cursor() as cur:
         cur.execute("SELECT day, period_number, start_time, end_time FROM periods ORDER BY period_id")
         rows = cur.fetchall()
-    ins.days, ins.contiguous_next, ins.max_period_by_day = _period_contiguity(rows)
+    ins.days, ins.contiguous_next, ins.max_period_by_day, ins.periods_by_day = (
+        _period_contiguity(rows))
 
     with conn.cursor() as cur:
         cur.execute("SELECT section_id, department_id, strength, section_label FROM sections")
@@ -106,10 +110,15 @@ def load_inputs(conn):
             ins.subjects[sid] = {"department_id": dept, "has_lab": bool(has_lab), "name": name}
         cur.execute(
             "SELECT ss.section_id, ss.subject_id, ss.faculty_id, ss.weekly_hours, "
-            "       r.theory_hours, r.practical_hours, r.theory_session_duration, r.practical_session_duration "
+            "       COALESCE(r.theory_hours, ss.weekly_hours), COALESCE(r.practical_hours, 0), "
+            "       COALESCE(r.theory_session_duration, 1), COALESCE(r.practical_session_duration, 0) "
             "FROM section_subjects ss "
-            "JOIN subject_requirements r ON r.subject_id = ss.subject_id AND r.section_id = ss.section_id"
+            "LEFT JOIN subject_requirements r "
+            "       ON r.subject_id = ss.subject_id AND r.section_id = ss.section_id"
         )
+        # LEFT JOIN + COALESCE: an offering without a subject_requirements row
+        # still gets scheduled (theory hours default to weekly_hours) instead
+        # of being silently dropped from the timetable.
         for sec, subj, fac, weekly, th, pr, tl, pl in cur.fetchall():
             ins.offerings.append({
                 "section_id": sec, "subject_id": subj, "faculty_id": fac, "weekly_hours": weekly,
@@ -148,6 +157,17 @@ def load_inputs(conn):
         )
         for subj, consec, equip in cur.fetchall():
             ins.lab_req[subj] = {"consecutive": consec, "equipment": equip}
+
+    # Eligibility fallback: subjects with no faculty_subjects mapping keep the
+    # instructors named on their section_subjects rows, so uploads that only
+    # carry per-section assignments remain solvable instead of infeasible.
+    assigned = defaultdict(set)
+    for offering in ins.offerings:
+        if offering["faculty_id"] is not None:
+            assigned[offering["subject_id"]].add(offering["faculty_id"])
+    for subject_id, faculty_ids in assigned.items():
+        if not ins.eligible.get(subject_id):
+            ins.eligible[subject_id] = sorted(faculty_ids)
     return ins
 
 
@@ -220,7 +240,12 @@ def write_results(conn, entries, runtime_seconds, violations, diagnostics, algor
                     ],
                 )
             else:
-                status = "infeasible"
+                # Empty result: distinguish a real constraint contradiction
+                # from a budget/model failure reported in diagnostics.
+                search_result = (diagnostics or {}).get("search_result")
+                status = ("failed" if search_result in
+                          ("model_build_timeout", "timeout_or_unknown", "model_invalid")
+                          else "infeasible")
                 version_id = None
 
             cur.execute(
