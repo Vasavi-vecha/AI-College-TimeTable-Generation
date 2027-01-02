@@ -5,7 +5,10 @@ import os
 
 
 TRUNCATE_ORDER = [
-    "generation_reports", "generation_jobs", "timetable_entries", "timetable_versions",
+    # Generation jobs/reports are deliberately preserved. Upload processing
+    # creates a queued job before replacing the dataset, and truncating it here
+    # would make the frontend's status polling fail.
+    "timetable_entries", "timetable_versions",
     "constraints", "lab_requirements", "section_subjects", "subject_requirements",
     "faculty_subjects", "room_availability", "faculty_workload", "faculty_availability",
     "periods", "rooms", "sections", "subjects", "faculty", "departments", "academic_years",
