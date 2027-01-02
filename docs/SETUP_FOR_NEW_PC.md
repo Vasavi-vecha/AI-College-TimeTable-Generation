@@ -199,11 +199,15 @@ curl http://localhost:8000/api/timetable/jobs/1
 
 Use these commands if a job is taking too long or multiple uploads were started. The first command stops the backend worker threads; the SQL command marks queued/running jobs as failed; the final command starts the backend again.
 
+Run these commands from `C:\Projects\AI-College-TimeTable-Generation`:
+
 ```cmd
-docker compose stop backend
+docker stop --time 5 timetable-backend
 docker compose exec -T db psql -U timetable -d timetable -c "UPDATE generation_jobs SET status='failed', finished_at=now() WHERE status IN ('queued', 'running');"
-docker compose start backend
+docker compose up -d backend
 ```
+
+If the container is already stopped, Docker may report that no running container was found; continue with the database command and `docker compose up -d backend`.
 
 Confirm that no jobs remain active:
 
