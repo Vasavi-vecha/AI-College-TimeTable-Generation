@@ -1,7 +1,7 @@
 """Command-line entry point for the generation agent.
 
 Runs the full pipeline against PostgreSQL:
-load inputs -> brute-force solve -> independent validation -> store draft
+load inputs -> CP-SAT solve -> independent validation -> store draft
 version + job/report rows -> emit CSV.
 
 Usage (inside the repository Docker network):
@@ -12,10 +12,10 @@ import os
 
 import psycopg
 
-from engine import db_io, solver, validate
+from engine import cp_sat_solver, db_io, validate
 
 OUTPUT_CSV = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-                          "engine", "output", "brute_force_timetable.csv")
+                          "engine", "output", "cp_sat_timetable.csv")
 
 
 def run_pipeline(conn=None, csv_path=None):
@@ -24,10 +24,10 @@ def run_pipeline(conn=None, csv_path=None):
         conn = psycopg.connect(db_io.conninfo())
     try:
         ins = db_io.load_inputs(conn)
-        entries, stats = solver.solve(ins)
+        entries, stats = cp_sat_solver.solve(ins)
         violations = validate.validate(ins, entries)
         diagnostics = {
-            "algorithm": "optimized-brute-force",
+            "algorithm": "cp-sat",
             "sessions": stats["sessions"],
             "entries_placed": stats["entries"],
             "attempts": stats["attempts"],
@@ -42,7 +42,7 @@ def run_pipeline(conn=None, csv_path=None):
         conn.commit()
         result = db_io.write_results(
             conn, entries, stats["runtime_seconds"], violations, diagnostics,
-            algorithm="optimized-brute-force", csv_path=path,
+            algorithm="cp-sat", csv_path=path,
         )
         result["diagnostics"] = diagnostics
         return result
@@ -53,7 +53,7 @@ def run_pipeline(conn=None, csv_path=None):
 
 def main():
     result = run_pipeline()
-    print("brute-force generation run")
+    print("CP-SAT generation run")
     print("  job_id        :", result["job_id"])
     print("  version_id    :", result["version_id"])
     print("  version label :", result["label"])

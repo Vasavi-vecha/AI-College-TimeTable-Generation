@@ -98,7 +98,7 @@ function App() {
 
   async function generate() {
     setBusy(true); setError("");
-    try { setJob(await request<Job>("/api/timetable/generate?algorithm=optimized-brute-force", { method: "POST" })); }
+    try { setJob(await request<Job>("/api/timetable/generate?algorithm=cp-sat", { method: "POST" })); }
     catch (cause) { setError(cause instanceof Error ? cause.message : "Unable to start generation."); }
     finally { setBusy(false); }
   }

@@ -197,6 +197,8 @@ curl http://localhost:8000/api/timetable/jobs/1
 
 Wait until the status is `succeeded`. A status of `infeasible` means the uploaded requirements cannot all fit in the configured periods, rooms, or faculty availability; the response includes `violations` and `diagnostics` explaining the result.
 
+The application uses the CP-SAT constraint solver by default. CP-SAT combines constraint propagation, SAT conflict learning, presolve, parallel search, and large-neighborhood search for this type of scheduling problem. The legacy `optimized-brute-force` solver remains available for comparison through the API.
+
 ---
 
 ## 10. Generate a timetable from the currently loaded dataset
@@ -210,7 +212,7 @@ curl -X POST http://localhost:8000/api/timetable/generate
 The response contains a `job_id`, for example:
 
 ```json
-{"job_id":1,"status":"queued","algorithm":"optimized-brute-force"}
+{"job_id":1,"status":"queued","algorithm":"cp-sat"}
 ```
 
 Check the job status by replacing `1` with the returned job ID:

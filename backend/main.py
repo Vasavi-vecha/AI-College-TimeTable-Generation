@@ -28,7 +28,7 @@ from fastapi.responses import FileResponse
 from fastapi.middleware.cors import CORSMiddleware
 from psycopg.types.json import Jsonb
 
-from engine import db_io, solver, validate
+from engine import cp_sat_solver, db_io, solver, validate
 from backend.excel_export import export_timetable_xlsx
 from backend.dataset_loader import load_uploaded_dataset
 
@@ -54,12 +54,18 @@ app.add_middleware(
 
 CSV_OUTPUT = os.environ.get("ENGINE_CSV_OUTPUT", "/app/engine/output/brute_force_timetable.csv")
 XLSX_OUTPUT = os.environ.get("ENGINE_XLSX_OUTPUT", "/app/engine/output/timetable.xlsx")
-SUPPORTED_ALGORITHMS = {"brute-force", "optimized-brute-force"}
+SUPPORTED_ALGORITHMS = {"optimized-brute-force", "cp-sat"}
 DATASET_LOCK = threading.RLock()
 
 
 def connect():
     return psycopg.connect(db_io.conninfo())
+
+
+def _solve(ins, algorithm, time_limit=None):
+    if algorithm == "cp-sat":
+        return cp_sat_solver.solve(ins, time_limit=time_limit)
+    return solver.solve(ins, time_limit=time_limit)
 
 
 def _run_job(job_id: int):
@@ -75,13 +81,16 @@ def _run_job(job_id: int):
                     (job_id,),
                 )
 
+        with conn.cursor() as cur:
+            cur.execute("SELECT params->>'algorithm' FROM generation_jobs WHERE job_id=%s", (job_id,))
+            algorithm = cur.fetchone()[0] or "cp-sat"
         ins = db_io.load_inputs(conn)
         conn.commit()
 
-        entries, stats = solver.solve(ins)
+        entries, stats = _solve(ins, algorithm)
         violations = validate.validate(ins, entries)
         diagnostics = {
-            "algorithm": "optimized-brute-force",
+            "algorithm": algorithm,
             "sessions": stats["sessions"],
             "entries_placed": stats["entries"],
             "attempts": stats["attempts"],
@@ -94,7 +103,7 @@ def _run_job(job_id: int):
         if entries and not violations:
             path = db_io.emit_csv(entries, CSV_OUTPUT)
         db_io.write_results(conn, entries, stats["runtime_seconds"], violations, diagnostics,
-                            algorithm="optimized-brute-force", job_id=job_id, csv_path=path)
+                            algorithm=algorithm, job_id=job_id, csv_path=path)
         logger.info("generation job %s finished: entries=%s violations=%s csv=%s",
                     job_id, len(entries), len(violations), path)
     except Exception:
@@ -121,10 +130,10 @@ def health():
 
 
 @app.post("/api/timetable/generate")
-def generate(algorithm: str = "optimized-brute-force"):
+def generate(algorithm: str = "cp-sat"):
     algorithm = algorithm.lower().strip()
     if algorithm not in SUPPORTED_ALGORITHMS:
-        raise HTTPException(status_code=400, detail="only optimized-brute-force is supported")
+        raise HTTPException(status_code=400, detail="algorithm must be cp-sat or optimized-brute-force")
 
     conn = connect()
     try:
@@ -140,7 +149,7 @@ def generate(algorithm: str = "optimized-brute-force"):
 
     threading.Thread(target=_run_job, args=(job_id,), daemon=True,
                      name=f"generation-job-{job_id}").start()
-    return {"job_id": job_id, "status": "queued", "algorithm": "optimized-brute-force"}
+    return {"job_id": job_id, "status": "queued", "algorithm": algorithm}
 
 
 @app.get("/api/timetable/jobs/{job_id}")
@@ -272,10 +281,10 @@ def _run_upload_job(job_id: int, zip_path: str, record_source: str, dataset_name
             ins = db_io.load_inputs(conn)
             conn.commit()
 
-            entries, stats = solver.solve(ins)
+            entries, stats = _solve(ins, "cp-sat")
             violations = validate.validate(ins, entries)
             diagnostics = {
-                "algorithm": "optimized-brute-force",
+                "algorithm": "cp-sat",
                 "dataset_source": record_source,
                 "dataset_name": dataset_name,
                 "uploaded_row_counts": counts,
@@ -299,7 +308,7 @@ def _run_upload_job(job_id: int, zip_path: str, record_source: str, dataset_name
                 stats["runtime_seconds"],
                 violations,
                 diagnostics,
-                algorithm="optimized-brute-force",
+                algorithm="cp-sat",
                 job_id=job_id,
                 csv_path=csv_path,
             )
@@ -352,7 +361,7 @@ def upload_dataset(file: UploadFile = File(...)):
                     cur.execute(
                         "INSERT INTO generation_jobs (status, params) VALUES ('queued', %s) RETURNING job_id",
                         (Jsonb({
-                            "algorithm": "optimized-brute-force",
+                            "algorithm": "cp-sat",
                             "dataset_source": record_source,
                             "dataset_name": file.filename,
                         }),),
