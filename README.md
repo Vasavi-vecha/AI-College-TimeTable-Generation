@@ -7,6 +7,9 @@ rescheduling, versioning and export. Full requirements live in
 `docs/AI_College_Timetable_Generation_Project_Requirements.pdf`
 (text extract: `docs/requirements_extract.txt`).
 
+For complete first-time Windows setup instructions, see
+[`docs/SETUP_FOR_NEW_PC.md`](docs/SETUP_FOR_NEW_PC.md).
+
 ## Repository layout
 
 ```
@@ -44,7 +47,7 @@ docker compose run --rm loader     # loads every CSV, prints row-count checks
 
 Connect from any client (psql, DBeaver, pgAdmin, the backend service):
 
-* host `localhost`, port `5432` (host port is `POSTGRES_PORT` in `.env`)
+* host `localhost`, port from `POSTGRES_PORT` in `.env` (the new-PC guide uses `5433`)
 * database/user/password exactly as in `.env`
 
 Inside the Docker network the host name is `db`, which is what the backend,

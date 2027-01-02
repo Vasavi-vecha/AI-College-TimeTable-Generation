@@ -25,3 +25,6 @@ Thumbs.db
 # logs and scratch output
 *.log
 tmp/
+
+# generated solver output CSVs
+engine/output/

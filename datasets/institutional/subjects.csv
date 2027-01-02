@@ -1,46 +1,46 @@
-subject_id,subject_name,subject_code,department_id,year,has_lab,record_source
-1,Programming Fundamentals,CSE-101,1,1,0,generated-v1
-2,Engineering Mathematics I,CSE-102,1,1,1,generated-v1
-3,Digital Logic Basics,CSE-103,1,1,0,generated-v1
-4,Communication Skills,CSE-104,1,1,1,generated-v1
-5,Data Structures,CSE-201,1,2,0,generated-v1
-6,Computer Organization,CSE-202,1,2,1,generated-v1
-7,Engineering Mathematics II,CSE-203,1,2,0,generated-v1
-8,Operating Systems,CSE-204,1,2,1,generated-v1
-9,Computer Networks,CSE-301,1,3,0,generated-v1
-10,Database Systems,CSE-302,1,3,1,generated-v1
-11,Compiler Design,CSE-303,1,3,0,generated-v1
-12,Software Engineering,CSE-304,1,3,1,generated-v1
-13,Machine Learning,CSE-401,1,4,0,generated-v1
-14,Distributed Systems,CSE-402,1,4,1,generated-v1
-15,Cloud Computing,CSE-403,1,4,0,generated-v1
-16,Programming for Engineers,ECE-101,2,1,0,generated-v1
-17,Engineering Physics,ECE-102,2,1,1,generated-v1
-18,Circuit Theory,ECE-103,2,1,0,generated-v1
-19,Engineering Graphics,ECE-104,2,1,1,generated-v1
-20,Signals and Systems,ECE-201,2,2,0,generated-v1
-21,Electronic Devices,ECE-202,2,2,1,generated-v1
-22,Network Analysis,ECE-203,2,2,0,generated-v1
-23,Electromagnetic Fields,ECE-204,2,2,1,generated-v1
-24,Digital Communication,ECE-301,2,3,0,generated-v1
-25,Microprocessors,ECE-302,2,3,1,generated-v1
-26,Control Systems,ECE-303,2,3,0,generated-v1
-27,VLSI Design,ECE-304,2,3,1,generated-v1
-28,Embedded Systems,ECE-401,2,4,0,generated-v1
-29,Wireless Communication,ECE-402,2,4,1,generated-v1
-30,Antenna Theory,ECE-403,2,4,0,generated-v1
-31,Engineering Mechanics,MEC-101,3,1,0,generated-v1
-32,Thermodynamics Fundamentals,MEC-102,3,1,1,generated-v1
-33,Programming Fundamentals,MEC-103,3,1,0,generated-v1
-34,Materials Science,MEC-104,3,1,1,generated-v1
-35,Fluid Mechanics,MEC-201,3,2,0,generated-v1
-36,Manufacturing Processes,MEC-202,3,2,1,generated-v1
-37,Kinematics of Machinery,MEC-203,3,2,0,generated-v1
-38,Thermal Engineering,MEC-204,3,2,1,generated-v1
-39,Machine Design,MEC-301,3,3,0,generated-v1
-40,Heat Transfer,MEC-302,3,3,1,generated-v1
-41,CAD and Manufacturing,MEC-303,3,3,0,generated-v1
-42,Dynamics of Machinery,MEC-304,3,3,1,generated-v1
-43,Robotics,MEC-401,3,4,0,generated-v1
-44,Renewable Energy Systems,MEC-402,3,4,1,generated-v1
-45,Automobile Engineering,MEC-403,3,4,0,generated-v1
+subject_id,subject_name,subject_code,subject_acronym,subject_sub_acronym,department_id,year,has_lab,record_source
+1,Programming Fundamentals,CSE-101,,,1,1,0,generated-v1
+2,Engineering Mathematics I,CSE-102,,,1,1,1,generated-v1
+3,Digital Logic Basics,CSE-103,,,1,1,0,generated-v1
+4,Communication Skills,CSE-104,,,1,1,1,generated-v1
+5,Data Structures,CSE-201,,,1,2,0,generated-v1
+6,Computer Organization,CSE-202,,,1,2,1,generated-v1
+7,Engineering Mathematics II,CSE-203,,,1,2,0,generated-v1
+8,Operating Systems,CSE-204,,,1,2,1,generated-v1
+9,Computer Networks,CSE-301,,,1,3,0,generated-v1
+10,Database Systems,CSE-302,,,1,3,1,generated-v1
+11,Compiler Design,CSE-303,,,1,3,0,generated-v1
+12,Software Engineering,CSE-304,,,1,3,1,generated-v1
+13,Machine Learning,CSE-401,,,1,4,0,generated-v1
+14,Distributed Systems,CSE-402,,,1,4,1,generated-v1
+15,Cloud Computing,CSE-403,,,1,4,0,generated-v1
+16,Programming for Engineers,ECE-101,,,2,1,0,generated-v1
+17,Engineering Physics,ECE-102,,,2,1,1,generated-v1
+18,Circuit Theory,ECE-103,,,2,1,0,generated-v1
+19,Engineering Graphics,ECE-104,,,2,1,1,generated-v1
+20,Signals and Systems,ECE-201,,,2,2,0,generated-v1
+21,Electronic Devices,ECE-202,,,2,2,1,generated-v1
+22,Network Analysis,ECE-203,,,2,2,0,generated-v1
+23,Electromagnetic Fields,ECE-204,,,2,2,1,generated-v1
+24,Digital Communication,ECE-301,,,2,3,0,generated-v1
+25,Microprocessors,ECE-302,,,2,3,1,generated-v1
+26,Control Systems,ECE-303,,,2,3,0,generated-v1
+27,VLSI Design,ECE-304,,,2,3,1,generated-v1
+28,Embedded Systems,ECE-401,,,2,4,0,generated-v1
+29,Wireless Communication,ECE-402,,,2,4,1,generated-v1
+30,Antenna Theory,ECE-403,,,2,4,0,generated-v1
+31,Engineering Mechanics,MEC-101,,,3,1,0,generated-v1
+32,Thermodynamics Fundamentals,MEC-102,,,3,1,1,generated-v1
+33,Programming Fundamentals,MEC-103,,,3,1,0,generated-v1
+34,Materials Science,MEC-104,,,3,1,1,generated-v1
+35,Fluid Mechanics,MEC-201,,,3,2,0,generated-v1
+36,Manufacturing Processes,MEC-202,,,3,2,1,generated-v1
+37,Kinematics of Machinery,MEC-203,,,3,2,0,generated-v1
+38,Thermal Engineering,MEC-204,,,3,2,1,generated-v1
+39,Machine Design,MEC-301,,,3,3,0,generated-v1
+40,Heat Transfer,MEC-302,,,3,3,1,generated-v1
+41,CAD and Manufacturing,MEC-303,,,3,3,0,generated-v1
+42,Dynamics of Machinery,MEC-304,,,3,3,1,generated-v1
+43,Robotics,MEC-401,,,3,4,0,generated-v1
+44,Renewable Energy Systems,MEC-402,,,3,4,1,generated-v1
+45,Automobile Engineering,MEC-403,,,3,4,0,generated-v1

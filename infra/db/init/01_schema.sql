@@ -29,6 +29,8 @@ CREATE TABLE subjects (
     subject_id    INTEGER PRIMARY KEY,
     subject_name  TEXT    NOT NULL,
     subject_code  TEXT    NOT NULL UNIQUE,
+    subject_acronym     TEXT NOT NULL DEFAULT '',
+    subject_sub_acronym TEXT NOT NULL DEFAULT '',
     department_id INTEGER NOT NULL REFERENCES departments (department_id),
     year          INTEGER NOT NULL CHECK (year BETWEEN 1 AND 4),
     has_lab       INTEGER NOT NULL DEFAULT 0 CHECK (has_lab IN (0, 1)),

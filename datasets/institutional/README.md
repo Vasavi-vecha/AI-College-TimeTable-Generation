@@ -34,7 +34,7 @@ is ever loaded, keep it in its own area with access restricted and authorization
 | `faculty_availability.csv` | faculty_id, day, unavailable_periods (period numbers) |
 | `faculty_workload.csv` | faculty_id, max_daily_hours, max_weekly_hours |
 | `faculty_subjects.csv` | faculty_id, subject_id (eligibility mapping; every subject has 22 eligible faculty) |
-| `subjects.csv` | subject_id, subject_name, subject_code, department_id, year, has_lab |
+| `subjects.csv` | subject_id, subject_name, subject_code, subject_acronym, subject_sub_acronym, department_id, year, has_lab |
 | `sections.csv` | section_id, department_id, year, semester, strength, section_label |
 | `section_subjects.csv` | section_id, subject_id, faculty_id, weekly_hours |
 | `subject_requirements.csv` | subject_id, section_id, theory_hours, practical_hours, per-kind session durations |

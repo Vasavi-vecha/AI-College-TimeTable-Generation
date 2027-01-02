@@ -17,6 +17,26 @@ services:
       timeout: 5s
       retries: 12
 
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    container_name: timetable-backend
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGHOST: db
+      PGPORT: "5432"
+      PGDATABASE: ${POSTGRES_DB:-timetable}
+      PGUSER: ${POSTGRES_USER:-timetable}
+      PGPASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      ENGINE_TIME_LIMIT: "300"
+    volumes:
+      - ./engine/output:/app/engine/output
+    ports:
+      - "8000:8000"
+
   loader:
     build: ./infra/db/loader
     container_name: timetable-loader

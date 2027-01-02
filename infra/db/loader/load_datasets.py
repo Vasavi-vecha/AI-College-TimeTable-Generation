@@ -46,7 +46,8 @@ CONN = "host={host} port={port} dbname={dbname} user={user} password={password}"
 TABLES = {
     "departments": ["department_id", "department_name", "department_code", "record_source"],
     "faculty": ["faculty_id", "name", "department_id", "record_source"],
-    "subjects": ["subject_id", "subject_name", "subject_code", "department_id",
+    "subjects": ["subject_id", "subject_name", "subject_code", "subject_acronym",
+                 "subject_sub_acronym", "department_id",
                  "year", "has_lab", "record_source"],
     "sections": ["section_id", "department_id", "year", "semester", "strength",
                  "section_label", "record_source"],
@@ -100,7 +101,7 @@ def coerce(column, value):
 def insert_rows(cur, table, columns, rows):
     placeholders = ", ".join(["%s"] * len(columns))
     sql = f"INSERT INTO {table} ({', '.join(columns)}) VALUES ({placeholders})"
-    payload = [tuple(coerce(c, row[c]) for c in columns) for row in rows]
+    payload = [tuple(coerce(c, row.get(c, "")) for c in columns) for row in rows]
     cur.executemany(sql, payload)
     return len(payload)
 
@@ -153,6 +154,13 @@ def main():
     with psycopg.connect(CONN) as conn:
         with conn.transaction():
             with conn.cursor() as cur:
+                # Keep existing development volumes compatible with the added
+                # acronym fields; fresh volumes receive them from 01_schema.sql.
+                cur.execute(
+                    "ALTER TABLE subjects "
+                    "ADD COLUMN IF NOT EXISTS subject_acronym TEXT NOT NULL DEFAULT '', "
+                    "ADD COLUMN IF NOT EXISTS subject_sub_acronym TEXT NOT NULL DEFAULT ''"
+                )
                 cur.execute(f"TRUNCATE {', '.join(TRUNCATE_ORDER)} RESTART IDENTITY")
                 counts = {}
                 # parents before children
