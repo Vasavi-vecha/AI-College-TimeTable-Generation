@@ -23,7 +23,7 @@ is ever loaded, keep it in its own area with access restricted and authorization
 | Classrooms | 25 (Academic Blocks A/B/C, rooms A-101 onward) |
 | Laboratories | 12 (5 Computer Labs, 4 Electronics Labs, 3 Workshop Labs) |
 | Working days | 5 (Mon-Fri) |
-| Periods per day | 8 (lunch break 12:45-13:45 between periods 4 and 5) |
+| Periods per day | 7 (short break 11:10-11:25; lunch 13:10-14:10) |
 
 ## Files
 
@@ -41,7 +41,7 @@ is ever loaded, keep it in its own area with access restricted and authorization
 | `rooms.csv` | room_id, room_name, room_type (classroom/lab), capacity, equipment, department_id, building |
 | `room_types.csv` | room_id, room_type, equipment (spec-section 8.3 projection of `rooms.csv`) |
 | `room_availability.csv` | room_id, day, unavailable_periods |
-| `periods.csv` | period_id, day, period_number, start_time, end_time (40 rows) |
+| `periods.csv` | period_id, day, period_number, start_time, end_time (35 rows; time gaps encode breaks) |
 | `academic_calendar.csv` | academic_year, semester, working_days, holidays |
 | `lab_requirements.csv` | subject_id, consecutive_periods, room_type, required_equipment (21 lab subjects) |
 | `reference_timetable.csv` | entry_id, section_id, subject_id, faculty_id, room_id, day, start_period, end_period, session_type |

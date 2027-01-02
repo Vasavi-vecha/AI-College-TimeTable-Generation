@@ -3,7 +3,7 @@ AI-Powered College-Wide Faculty Timetable Generation Agent.
 
 Scale (requirements PDF, section 8.4):
   departments 3, faculty 60, academic years 4, sections 24, subjects 45,
-  classrooms 25, labs 12, working days 5, periods/day 8.
+  classrooms 25, labs 12, working days 5, periods/day 7.
 
 Guarantees (sections 8.3-8.5):
   - every CSV is generated from one shared in-memory model, never independently
@@ -34,19 +34,18 @@ SOURCE = "generated-v1"
 SEMESTER = "2025-ODD"
 
 DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri"]
-PERIODS_PER_DAY = 8
+PERIODS_PER_DAY = 7
 PERIOD_TIMES = {
-    1: ("09:00", "09:55"),
-    2: ("10:00", "10:55"),
-    3: ("11:00", "11:55"),
-    4: ("12:00", "12:45"),  # lunch break 12:45-13:45 after this period
-    5: ("13:45", "14:40"),
-    6: ("14:45", "15:40"),
-    7: ("15:45", "16:40"),
-    8: ("16:45", "17:40"),
+    1: ("08:30", "09:20"),
+    2: ("09:25", "10:15"),
+    3: ("10:20", "11:10"),
+    4: ("11:25", "12:15"),  # short break 11:10-11:25
+    5: ("12:20", "13:10"),
+    6: ("14:10", "15:00"),  # lunch break 13:10-14:10
+    7: ("15:05", "15:55"),
 }
 # A 2-period lab block may not cross the lunch break or the end of the day.
-LAB_STARTS = [1, 2, 3, 5, 6, 7]
+LAB_STARTS = [1, 2, 4, 6]
 
 # ---------------------------------------------------------------- entities
 
@@ -213,7 +212,9 @@ for sec in sections:
     for idx, s in enumerate(subj_by_dept_year[key]):
         ss_id += 1
         is_lab = s["is_lab"]
-        theory_hours = 3 if is_lab else (4 if idx % 4 == 0 else 3)
+        # Use the seven-period day for a fuller, more realistic weekly plan;
+        # labs retain two practical hours and get six theory hours.
+        theory_hours = 6 if is_lab else (8 if idx % 4 == 0 else 7)
         practical_hours = 2 if is_lab else 0
         weekly = theory_hours + practical_hours
 
@@ -539,6 +540,7 @@ summary = [
     f"classrooms                  : {sum(CLASSROOM_PER_DEPT.values())}",
     f"labs                        : {sum(LAB_PER_DEPT.values())}",
     f"working days / periods/day  : {len(DAYS)} / {PERIODS_PER_DAY}",
+    "daily breaks                : 11:10-11:25 and 13:10-14:10 (lunch)",
     f"section_subject offerings   : {len(section_subjects)}",
     f"reference entries           : {len(entries)} (theory {len(theory_entries)}, lab {len(lab_entries)})",
     f"periods scheduled in total  : {sum(e['duration'] for e in entries)}",

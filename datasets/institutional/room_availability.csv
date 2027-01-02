@@ -1,8 +1,9 @@
 room_id,day,unavailable_periods,record_source
-2,Tue,7,generated-v1
+2,Wed,7,generated-v1
 2,Thu,7,generated-v1
-9,Mon,"1,8",generated-v1
-16,Wed,8,generated-v1
-16,Thu,6,generated-v1
-30,Tue,4,generated-v1
-30,Wed,7,generated-v1
+9,Thu,7,generated-v1
+9,Mon,5,generated-v1
+16,Wed,7,generated-v1
+16,Fri,7,generated-v1
+30,Thu,3,generated-v1
+30,Wed,5,generated-v1

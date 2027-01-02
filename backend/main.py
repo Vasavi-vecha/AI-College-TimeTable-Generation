@@ -25,6 +25,7 @@ import zipfile
 import psycopg
 from fastapi import FastAPI, HTTPException, UploadFile, File
 from fastapi.responses import FileResponse
+from fastapi.middleware.cors import CORSMiddleware
 from psycopg.types.json import Jsonb
 
 from engine import db_io, solver, validate
@@ -35,6 +36,21 @@ logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("timetable-agent")
 
 app = FastAPI(title="College Timetable Generation Agent", version="0.2.0")
+
+allowed_origins = [
+    origin.strip()
+    for origin in os.environ.get(
+        "CORS_ORIGINS", "http://localhost:5173,http://localhost:3000,http://localhost:8080"
+    ).split(",")
+    if origin.strip()
+]
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=allowed_origins,
+    allow_credentials=False,
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=["*"],
+)
 
 CSV_OUTPUT = os.environ.get("ENGINE_CSV_OUTPUT", "/app/engine/output/brute_force_timetable.csv")
 XLSX_OUTPUT = os.environ.get("ENGINE_XLSX_OUTPUT", "/app/engine/output/timetable.xlsx")

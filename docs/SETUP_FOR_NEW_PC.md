@@ -364,9 +364,27 @@ Once `.env` has been created and the database has already been initialized, the 
 ```cmd
 cd /d C:\Projects\AI-College-TimeTable-Generation
 docker compose up -d db
-docker compose up -d backend
+docker compose up -d --build backend frontend
 curl http://localhost:8000/health
 ```
+
+The application is then available at:
+
+* Frontend dashboard: <http://localhost:5173>
+* Backend API: <http://localhost:8000>
+* Backend health check: <http://localhost:8000/health>
+
+For frontend-only development with Vite, keep the backend running with Docker
+and use a second terminal:
+
+```cmd
+cd /d C:\Projects\AI-College-TimeTable-Generation\frontend
+npm install
+npm run dev
+```
+
+The Vite development server also runs at <http://localhost:5173> and proxies
+`/api` and `/health` requests to the backend on port `8000`.
 
 To generate and download a new timetable:
 

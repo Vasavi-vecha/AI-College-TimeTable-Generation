@@ -8,13 +8,14 @@ sections                    : 24
 subjects                    : 45 (lab subjects: 21)
 classrooms                  : 25
 labs                        : 12
-working days / periods/day  : 5 / 8
+working days / periods/day  : 5 / 7
+daily breaks                : 11:10-11:25 and 13:10-14:10 (lunch)
 section_subject offerings   : 90
-reference entries           : 336 (theory 294, lab 42)
-periods scheduled in total  : 378
-max section weekly load     : 17 of 40 slots
-max faculty weekly load     : 10 (tightest cap 14)
-room utilization (reference): 0.255
+reference entries           : 654 (theory 612, lab 42)
+periods scheduled in total  : 696
+max section weekly load     : 31 of 35 slots
+max faculty weekly load     : 16 (tightest cap 14)
+room utilization (reference): 0.537
 faculty with unavailability : 12
 rooms with unavailability   : 4
 
