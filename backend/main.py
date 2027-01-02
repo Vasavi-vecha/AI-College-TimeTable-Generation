@@ -76,6 +76,19 @@ def _has_uploaded_dataset():
         conn.close()
 
 
+def _has_active_generation():
+    conn = connect()
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT 1 FROM generation_jobs "
+                "WHERE status IN ('queued', 'running') LIMIT 1"
+            )
+            return cur.fetchone() is not None
+    finally:
+        conn.close()
+
+
 def _solve(ins, algorithm, time_limit=None):
     if algorithm != "cp-sat":
         raise ValueError("only cp-sat is supported")
@@ -151,17 +164,20 @@ def generate(algorithm: str = "cp-sat"):
     if not _has_uploaded_dataset():
         raise HTTPException(status_code=409, detail="upload a dataset before generating a timetable")
 
-    conn = connect()
-    try:
-        with conn.transaction():
-            with conn.cursor() as cur:
-                cur.execute(
-                    "INSERT INTO generation_jobs (status, params) VALUES ('queued', %s) RETURNING job_id",
-                    (Jsonb({"algorithm": algorithm}),),
-                )
-                job_id = cur.fetchone()[0]
-    finally:
-        conn.close()
+    with DATASET_LOCK:
+        if _has_active_generation():
+            raise HTTPException(status_code=409, detail="another timetable generation job is already running")
+        conn = connect()
+        try:
+            with conn.transaction():
+                with conn.cursor() as cur:
+                    cur.execute(
+                        "INSERT INTO generation_jobs (status, params) VALUES ('queued', %s) RETURNING job_id",
+                        (Jsonb({"algorithm": algorithm}),),
+                    )
+                    job_id = cur.fetchone()[0]
+        finally:
+            conn.close()
 
     threading.Thread(target=_run_job, args=(job_id,), daemon=True,
                      name=f"generation-job-{job_id}").start()
@@ -372,21 +388,24 @@ def upload_dataset(file: UploadFile = File(...)):
         with open(zip_path, "wb") as output:
             shutil.copyfileobj(file.file, output, length=1024 * 1024)
 
-        conn = connect()
-        try:
-            with conn.transaction():
-                with conn.cursor() as cur:
-                    cur.execute(
-                        "INSERT INTO generation_jobs (status, params) VALUES ('queued', %s) RETURNING job_id",
-                        (Jsonb({
-                            "algorithm": "cp-sat",
-                            "dataset_source": record_source,
-                            "dataset_name": file.filename,
-                        }),),
-                    )
-                    job_id = cur.fetchone()[0]
-        finally:
-            conn.close()
+        with DATASET_LOCK:
+            if _has_active_generation():
+                raise HTTPException(status_code=409, detail="another timetable generation job is already running")
+            conn = connect()
+            try:
+                with conn.transaction():
+                    with conn.cursor() as cur:
+                        cur.execute(
+                            "INSERT INTO generation_jobs (status, params) VALUES ('queued', %s) RETURNING job_id",
+                            (Jsonb({
+                                "algorithm": "cp-sat",
+                                "dataset_source": record_source,
+                                "dataset_name": file.filename,
+                            }),),
+                        )
+                        job_id = cur.fetchone()[0]
+            finally:
+                conn.close()
 
         threading.Thread(
             target=_run_upload_job,
