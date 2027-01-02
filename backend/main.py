@@ -210,6 +210,8 @@ ENTRY_SELECT = (
 
 
 def _entries(extra_sql="", extra_params=(), version_id=None):
+    if not _has_uploaded_dataset():
+        raise HTTPException(status_code=409, detail="upload a dataset before viewing timetable results")
     sql = ENTRY_SELECT.format(v=_version_filter(version_id)).replace("{extra}", extra_sql)
     conn = connect()
     try:
