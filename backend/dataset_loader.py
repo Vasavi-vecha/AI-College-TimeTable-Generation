@@ -37,6 +37,12 @@ TABLE_COLUMNS = {
     "lab_requirements": ["subject_id", "consecutive_periods", "room_type", "required_equipment"],
 }
 
+# Older/generated snapshots do not need acronym columns; the database schema
+# supplies empty defaults and the timetable views already fall back to codes.
+OPTIONAL_COLUMNS = {
+    "subjects": {"subject_acronym", "subject_sub_acronym"},
+}
+
 CSV_TO_TABLE = {
     "departments.csv": "departments",
     "faculty.csv": "faculty",
@@ -121,7 +127,11 @@ def load_uploaded_dataset(conn, directory, record_source):
                 filename = next(name for name, mapped in CSV_TO_TABLE.items() if mapped == table)
                 columns = TABLE_COLUMNS[table]
                 rows = read_csv(csv_files[filename])
-                missing = [column for column in columns if not rows or column not in rows[0]]
+                missing = [
+                    column for column in columns
+                    if (not rows or column not in rows[0])
+                    and column not in OPTIONAL_COLUMNS.get(table, set())
+                ]
                 if missing:
                     raise ValueError(f"{filename} missing columns: {', '.join(missing)}")
 
