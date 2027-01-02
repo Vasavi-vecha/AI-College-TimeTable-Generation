@@ -27,19 +27,22 @@ def run_pipeline(conn=None, csv_path=None):
         entries, stats = solver.solve(ins)
         violations = validate.validate(ins, entries)
         diagnostics = {
-            "algorithm": "brute-force",
+            "algorithm": "optimized-brute-force",
             "sessions": stats["sessions"],
             "entries_placed": stats["entries"],
             "attempts": stats["attempts"],
             "backtracks": stats["backtracks"],
+            "forward_checks": stats.get("forward_checks", 0),
+            "nodes": stats.get("nodes", 0),
             "search_result": stats["result"],
         }
         path = None
         if entries and not violations:
             path = db_io.emit_csv(entries, csv_path or OUTPUT_CSV)
+        conn.commit()
         result = db_io.write_results(
             conn, entries, stats["runtime_seconds"], violations, diagnostics,
-            algorithm="brute-force", csv_path=path,
+            algorithm="optimized-brute-force", csv_path=path,
         )
         result["diagnostics"] = diagnostics
         return result

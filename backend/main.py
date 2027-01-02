@@ -16,23 +16,30 @@ matching the asynchronous job pattern required by the specification.
 
 import logging
 import os
+import shutil
+import tempfile
 import threading
+import uuid
+import zipfile
 
 import psycopg
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, UploadFile, File
 from fastapi.responses import FileResponse
 from psycopg.types.json import Jsonb
 
 from engine import db_io, solver, validate
 from backend.excel_export import export_timetable_xlsx
+from backend.dataset_loader import load_uploaded_dataset
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("timetable-agent")
 
-app = FastAPI(title="College Timetable Generation Agent", version="0.1.0")
+app = FastAPI(title="College Timetable Generation Agent", version="0.2.0")
 
 CSV_OUTPUT = os.environ.get("ENGINE_CSV_OUTPUT", "/app/engine/output/brute_force_timetable.csv")
 XLSX_OUTPUT = os.environ.get("ENGINE_XLSX_OUTPUT", "/app/engine/output/timetable.xlsx")
+SUPPORTED_ALGORITHMS = {"brute-force", "optimized-brute-force"}
+DATASET_LOCK = threading.RLock()
 
 
 def connect():
@@ -44,24 +51,34 @@ def _run_job(job_id: int):
     conn = None
     try:
         conn = connect()
+        with conn.transaction():
+            with conn.cursor() as cur:
+                cur.execute(
+                    "UPDATE generation_jobs SET status='running', started_at=coalesce(started_at, now()) "
+                    "WHERE job_id=%s",
+                    (job_id,),
+                )
+
         ins = db_io.load_inputs(conn)
         conn.commit()
 
         entries, stats = solver.solve(ins)
         violations = validate.validate(ins, entries)
         diagnostics = {
-            "algorithm": "brute-force",
+            "algorithm": "optimized-brute-force",
             "sessions": stats["sessions"],
             "entries_placed": stats["entries"],
             "attempts": stats["attempts"],
             "backtracks": stats["backtracks"],
+            "forward_checks": stats.get("forward_checks", 0),
+            "nodes": stats.get("nodes", 0),
             "search_result": stats["result"],
         }
         path = None
         if entries and not violations:
             path = db_io.emit_csv(entries, CSV_OUTPUT)
         db_io.write_results(conn, entries, stats["runtime_seconds"], violations, diagnostics,
-                            algorithm="brute-force", job_id=job_id, csv_path=path)
+                            algorithm="optimized-brute-force", job_id=job_id, csv_path=path)
         logger.info("generation job %s finished: entries=%s violations=%s csv=%s",
                     job_id, len(entries), len(violations), path)
     except Exception:
@@ -88,7 +105,11 @@ def health():
 
 
 @app.post("/api/timetable/generate")
-def generate(algorithm: str = "brute-force"):
+def generate(algorithm: str = "optimized-brute-force"):
+    algorithm = algorithm.lower().strip()
+    if algorithm not in SUPPORTED_ALGORITHMS:
+        raise HTTPException(status_code=400, detail="only optimized-brute-force is supported")
+
     conn = connect()
     try:
         with conn.transaction():
@@ -100,9 +121,10 @@ def generate(algorithm: str = "brute-force"):
                 job_id = cur.fetchone()[0]
     finally:
         conn.close()
+
     threading.Thread(target=_run_job, args=(job_id,), daemon=True,
                      name=f"generation-job-{job_id}").start()
-    return {"job_id": job_id, "status": "queued", "algorithm": algorithm}
+    return {"job_id": job_id, "status": "queued", "algorithm": "optimized-brute-force"}
 
 
 @app.get("/api/timetable/jobs/{job_id}")
@@ -146,12 +168,12 @@ ENTRY_SELECT = (
 )
 
 
-def _entries(extra="", version_id=None):
-    sql = ENTRY_SELECT.format(v=_version_filter(version_id)).format(extra=extra)
+def _entries(extra_sql="", extra_params=(), version_id=None):
+    sql = ENTRY_SELECT.format(v=_version_filter(version_id)).replace("{extra}", extra_sql)
     conn = connect()
     try:
         with conn.cursor() as cur:
-            cur.execute(sql)
+            cur.execute(sql, extra_params)
             cols = [d.name for d in cur.description]
             return [dict(zip(cols, row)) for row in cur.fetchall()]
     finally:
@@ -166,19 +188,19 @@ def master(version_id: int | None = None):
 @app.get("/api/timetable/faculty/{faculty_id}")
 def faculty_view(faculty_id: int, version_id: int | None = None):
     return {"faculty_id": faculty_id,
-            "entries": _entries(extra="AND e.faculty_id = %d" % faculty_id, version_id=version_id)}
+            "entries": _entries(extra_sql="AND e.faculty_id = %s", extra_params=(faculty_id,), version_id=version_id)}
 
 
 @app.get("/api/timetable/section/{section_id}")
 def section_view(section_id: int, version_id: int | None = None):
     return {"section_id": section_id,
-            "entries": _entries(extra="AND e.section_id = %d" % section_id, version_id=version_id)}
+            "entries": _entries(extra_sql="AND e.section_id = %s", extra_params=(section_id,), version_id=version_id)}
 
 
 @app.get("/api/timetable/room/{room_id}")
 def room_view(room_id: int, version_id: int | None = None):
     return {"room_id": room_id,
-            "entries": _entries(extra="AND e.room_id = %d" % room_id, version_id=version_id)}
+            "entries": _entries(extra_sql="AND e.room_id = %s", extra_params=(room_id,), version_id=version_id)}
 
 
 @app.get("/api/timetable/export/excel")
@@ -189,10 +211,12 @@ def export_excel(version_id: int | None = None, section_id: int | None = None):
     and subject catalog formatting; institution-specific document metadata is
     intentionally excluded.
     """
-    extra = ""
+    extra_sql = ""
+    extra_params = ()
     if section_id is not None:
-        extra = "AND e.section_id = %d" % int(section_id)
-    entries = _entries(extra=extra, version_id=version_id)
+        extra_sql = "AND e.section_id = %s"
+        extra_params = (int(section_id),)
+    entries = _entries(extra_sql=extra_sql, extra_params=extra_params, version_id=version_id)
     conn = connect()
     try:
         with conn.cursor() as cur:
@@ -204,3 +228,108 @@ def export_excel(version_id: int | None = None, section_id: int | None = None):
     path = export_timetable_xlsx(entries, periods, XLSX_OUTPUT)
     return FileResponse(path, filename="timetable.xlsx",
                         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+
+
+@app.post("/api/timetable/datasets/upload")
+def upload_dataset(file: UploadFile = File(...)):
+    """Upload a ZIP containing the institutional CSV set and solve it.
+
+    The uploaded snapshot becomes the active dataset.  The response includes the
+    generated job and version so the client can immediately display the relevant
+    timetable, or poll the job endpoint for status.
+    """
+    if not file.filename or not file.filename.lower().endswith(".zip"):
+        raise HTTPException(status_code=400, detail="upload must be a ZIP file")
+
+    upload_id = uuid.uuid4().hex[:12]
+    record_source = f"upload-{upload_id}"
+    temp_root = tempfile.mkdtemp(prefix="timetable-upload-")
+    zip_path = os.path.join(temp_root, "dataset.zip")
+
+    try:
+        with open(zip_path, "wb") as output:
+            shutil.copyfileobj(file.file, output, length=1024 * 1024)
+
+        extract_root = os.path.join(temp_root, "extracted")
+        os.makedirs(extract_root, exist_ok=True)
+        with zipfile.ZipFile(zip_path, "r") as archive:
+            for member in archive.infolist():
+                normalized = os.path.normpath(member.filename).replace("\\", "/")
+                if normalized.startswith("../") or normalized.startswith("/"):
+                    raise HTTPException(status_code=400, detail="ZIP contains an unsafe path")
+                archive.extract(member, extract_root)
+
+        conn = connect()
+        try:
+            with DATASET_LOCK:
+                counts = load_uploaded_dataset(conn, extract_root, record_source)
+
+                with conn.transaction():
+                    with conn.cursor() as cur:
+                        cur.execute(
+                            "INSERT INTO generation_jobs (status, params) "
+                            "VALUES ('running', %s) RETURNING job_id",
+                            (Jsonb({
+                                "algorithm": "optimized-brute-force",
+                                "dataset_source": record_source,
+                                "dataset_name": file.filename,
+                            }),),
+                        )
+                        job_id = cur.fetchone()[0]
+
+                ins = db_io.load_inputs(conn)
+                entries, stats = solver.solve(ins)
+                violations = validate.validate(ins, entries)
+                diagnostics = {
+                    "algorithm": "optimized-brute-force",
+                    "dataset_source": record_source,
+                    "dataset_name": file.filename,
+                    "uploaded_row_counts": counts,
+                    "sessions": stats["sessions"],
+                    "entries_placed": stats["entries"],
+                    "attempts": stats["attempts"],
+                    "backtracks": stats["backtracks"],
+                    "nodes": stats.get("nodes", 0),
+                    "search_result": stats["result"],
+                }
+
+                csv_path = None
+                if entries and not violations:
+                    csv_path = db_io.emit_csv(
+                        entries,
+                        os.path.join(os.path.dirname(CSV_OUTPUT), f"timetable_{record_source}.csv"),
+                    )
+
+                conn.commit()
+                result = db_io.write_results(
+                    conn,
+                    entries,
+                    stats["runtime_seconds"],
+                    violations,
+                    diagnostics,
+                    algorithm="optimized-brute-force",
+                    job_id=job_id,
+                    csv_path=csv_path,
+                )
+        finally:
+            conn.close()
+
+        response = {
+            "job_id": job_id,
+            "version_id": result["version_id"],
+            "status": result["status"],
+            "dataset_source": record_source,
+            "dataset_name": file.filename,
+            "uploaded_row_counts": counts,
+            "violations": violations,
+            "runtime_seconds": stats["runtime_seconds"],
+            "entries": entries,
+            "csv_path": csv_path,
+        }
+        return response
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except zipfile.BadZipFile:
+        raise HTTPException(status_code=400, detail="invalid or corrupted ZIP file")
+    finally:
+        shutil.rmtree(temp_root, ignore_errors=True)
