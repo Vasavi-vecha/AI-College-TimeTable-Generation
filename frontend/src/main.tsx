@@ -40,7 +40,6 @@ function App() {
   const [health, setHealth] = useState("checking");
   const [view, setView] = useState<View>("master");
   const [filterId, setFilterId] = useState("");
-  const [versionId, setVersionId] = useState("");
   const [entries, setEntries] = useState<Entry[]>([]);
   const [job, setJob] = useState<Job | null>(null);
   const [busy, setBusy] = useState(false);
@@ -57,17 +56,16 @@ function App() {
   const loadView = useCallback(async () => {
     setBusy(true); setError("");
     try {
-      const version = versionId ? `?version_id=${encodeURIComponent(versionId)}` : "";
       const path = view === "master"
-        ? `/api/timetable/master${version}`
-        : filterId ? `/api/timetable/${view}/${encodeURIComponent(filterId)}${version}` : "";
+        ? "/api/timetable/master"
+        : filterId ? `/api/timetable/${view}/${encodeURIComponent(filterId)}` : "";
       if (!hasUploadedDataset) throw new Error("Upload a ZIP dataset before loading timetable results.");
       if (!path) throw new Error(`Enter a ${view} id before loading this view.`);
       const result = await request<{ entries: Entry[] }>(path);
       setEntries(result.entries);
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Unable to load timetable."); }
     finally { setBusy(false); }
-  }, [filterId, hasUploadedDataset, versionId, view]);
+  }, [filterId, hasUploadedDataset, view]);
 
   useEffect(() => { void loadHealth(); }, [loadHealth]);
 
@@ -77,12 +75,9 @@ function App() {
       try {
         const nextJob = await request<Job>(`/api/timetable/jobs/${job.job_id}`);
         setJob(nextJob);
-        const version = nextJob.diagnostics?.version_id;
-        if (version && ["succeeded", "infeasible"].includes(nextJob.status)) {
-          const versionId = String(version);
-          setVersionId(versionId);
+        if (["succeeded", "infeasible"].includes(nextJob.status)) {
           setView("master");
-          const result = await request<{ entries: Entry[] }>(`/api/timetable/master?version_id=${versionId}`);
+          const result = await request<{ entries: Entry[] }>("/api/timetable/master");
           setEntries(result.entries);
           if (nextJob.diagnostics?.dataset_name) {
             const datasetName = String(nextJob.diagnostics.dataset_name);
@@ -129,17 +124,16 @@ function App() {
 
   const exportUrl = useMemo(() => {
     const params = new URLSearchParams();
-    if (versionId) params.set("version_id", versionId);
     if (view === "section" && filterId) params.set("section_id", filterId);
     const suffix = params.toString();
     return `${API}/api/timetable/export/excel${suffix ? `?${suffix}` : ""}`;
-  }, [filterId, versionId, view]);
+  }, [filterId, view]);
 
   return <main className="shell">
     <header className="hero"><div><p className="eyebrow">COLLEGE OPERATIONS</p><h1>Timetable command center</h1><p className="subtitle">Generate, inspect, and export the latest schedule using the CP-SAT solver.</p></div><div className="hero-status"><span className="algorithm">CP-SAT</span><span className={`status ${health}`}><i /> API {health}</span></div></header>
     <section className="controls panel">
       <div className="tabs">{(["master", "faculty", "section", "room"] as View[]).map(item => <button className={view === item ? "active" : ""} key={item} onClick={() => setView(item)}>{item[0].toUpperCase() + item.slice(1)}</button>)}</div>
-      <div className="form-row">{view !== "master" && <label>{view} id<input value={filterId} onChange={event => setFilterId(event.target.value)} inputMode="numeric" placeholder="e.g. 1" disabled={!hasUploadedDataset} /></label>}<label>version id (optional)<input value={versionId} onChange={event => setVersionId(event.target.value)} inputMode="numeric" placeholder="latest" disabled={!hasUploadedDataset} /></label><button className="primary" onClick={() => void loadView()} disabled={busy || !hasUploadedDataset}>↻ {busy ? "Loading" : "Load view"}</button>{hasUploadedDataset ? <a className="download" href={exportUrl}>⇩ Export Excel</a> : <span className="download disabled">⇩ Upload a dataset first</span>}</div>
+      <div className="form-row">{view !== "master" && <label>{view} id<input value={filterId} onChange={event => setFilterId(event.target.value)} inputMode="numeric" placeholder="e.g. 1" disabled={!hasUploadedDataset} /></label>}<button className="primary" onClick={() => void loadView()} disabled={busy || !hasUploadedDataset}>↻ {busy ? "Loading" : "Load view"}</button>{hasUploadedDataset ? <a className="download" href={exportUrl}>⇩ Export Excel</a> : <span className="download disabled">⇩ Upload a dataset first</span>}</div>
     </section>
     <section className="upload panel"><div><h2>Upload a dataset</h2><p>Upload a ZIP containing the institutional CSV files. The backend replaces the active dataset and generates a timetable.</p></div><div className="upload-row"><input className="file-input" type="file" accept=".zip,application/zip" onChange={event => setDatasetFile(event.target.files?.[0] ?? null)} disabled={busy || job?.status === "queued" || job?.status === "running"} /><button className="primary" onClick={() => void uploadDataset()} disabled={busy || !datasetFile || job?.status === "queued" || job?.status === "running"}>{busy ? "Uploading…" : job?.status === "queued" || job?.status === "running" ? "Processing…" : "Upload and generate"}</button></div>{datasetMessage && <p className="success">✓ {datasetMessage}</p>}</section>
     <section className="actions panel"><div><h2>Generation</h2><p>{hasUploadedDataset ? "CP-SAT runs asynchronously with hard faculty, room, section, availability, and period constraints." : "Upload a dataset to enable timetable generation. Predefined database results are not displayed."}</p></div><button className="primary" onClick={() => void generate()} disabled={busy || !hasUploadedDataset || job?.status === "running" || job?.status === "queued"}>Generate timetable</button>{job && <div className="job"><strong>Job #{job.job_id}</strong><span className="algorithm">{job.algorithm || "CP-SAT"}</span><span className={`job-status ${job.status}`}>{job.status}</span>{job.runtime_seconds != null && <small>{job.runtime_seconds.toFixed(2)}s</small>}</div>}</section>
