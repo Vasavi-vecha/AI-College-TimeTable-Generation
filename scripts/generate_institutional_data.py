@@ -3,7 +3,7 @@ AI-Powered College-Wide Faculty Timetable Generation Agent.
 
 Scale (requirements PDF, section 8.4):
   departments 3, faculty 60, academic years 4, sections 24, subjects 45,
-  classrooms 25, labs 12, working days 5, periods/day 10.
+  classrooms 25, labs 12, working days 5, periods/day 7.
 
 Guarantees (sections 8.3-8.5):
   - every CSV is generated from one shared in-memory model, never independently
@@ -34,7 +34,7 @@ SOURCE = "generated-v1"
 SEMESTER = "2025-ODD"
 
 DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri"]
-PERIODS_PER_DAY = 10
+PERIODS_PER_DAY = 7
 PERIOD_TIMES = {
     1: ("08:30", "09:20"),
     2: ("09:25", "10:15"),
@@ -43,12 +43,9 @@ PERIOD_TIMES = {
     5: ("12:20", "13:10"),
     6: ("14:10", "15:00"),  # lunch break 13:10-14:10
     7: ("15:05", "15:55"),
-    8: ("16:10", "17:00"),  # short break 15:55-16:10
-    9: ("17:05", "17:55"),
-    10: ("18:00", "18:50"),
 }
 # A 2-period lab block may not cross the lunch break or the end of the day.
-LAB_STARTS = [1, 2, 4, 6, 8, 9]
+LAB_STARTS = [1, 2, 4, 6]
 
 # ---------------------------------------------------------------- entities
 
@@ -215,7 +212,7 @@ for sec in sections:
     for idx, s in enumerate(subj_by_dept_year[key]):
         ss_id += 1
         is_lab = s["is_lab"]
-        # Use the wider 10-period day for a fuller, more realistic weekly plan;
+        # Use the seven-period day for a fuller, more realistic weekly plan;
         # labs retain two practical hours and get six theory hours.
         theory_hours = 6 if is_lab else (8 if idx % 4 == 0 else 7)
         practical_hours = 2 if is_lab else 0
@@ -543,7 +540,7 @@ summary = [
     f"classrooms                  : {sum(CLASSROOM_PER_DEPT.values())}",
     f"labs                        : {sum(LAB_PER_DEPT.values())}",
     f"working days / periods/day  : {len(DAYS)} / {PERIODS_PER_DAY}",
-    "daily breaks                : 11:10-11:25, 13:10-14:10 (lunch), 15:55-16:10",
+    "daily breaks                : 11:10-11:25 and 13:10-14:10 (lunch)",
     f"section_subject offerings   : {len(section_subjects)}",
     f"reference entries           : {len(entries)} (theory {len(theory_entries)}, lab {len(lab_entries)})",
     f"periods scheduled in total  : {sum(e['duration'] for e in entries)}",

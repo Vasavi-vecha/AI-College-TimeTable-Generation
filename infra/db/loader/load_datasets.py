@@ -161,24 +161,30 @@ def main():
                     "ADD COLUMN IF NOT EXISTS subject_acronym TEXT NOT NULL DEFAULT '', "
                     "ADD COLUMN IF NOT EXISTS subject_sub_acronym TEXT NOT NULL DEFAULT ''"
                 )
-                # The generated timetable now uses ten class periods per day.
+                # Keep already-initialized development volumes aligned with the
+                # generated seven-period timetable.
                 # Update already-initialized development volumes in place; a
                 # fresh database receives the same checks from 01_schema.sql.
                 cur.execute("""
                     DO $$
                     BEGIN
                         ALTER TABLE periods DROP CONSTRAINT IF EXISTS periods_period_number_check;
-                        ALTER TABLE periods ADD CONSTRAINT periods_period_number_check
-                            CHECK (period_number BETWEEN 1 AND 10);
                         ALTER TABLE timetable_entries DROP CONSTRAINT IF EXISTS timetable_entries_start_period_check;
-                        ALTER TABLE timetable_entries ADD CONSTRAINT timetable_entries_start_period_check
-                            CHECK (start_period BETWEEN 1 AND 10);
                         ALTER TABLE timetable_entries DROP CONSTRAINT IF EXISTS timetable_entries_end_period_check;
-                        ALTER TABLE timetable_entries ADD CONSTRAINT timetable_entries_end_period_check
-                            CHECK (end_period BETWEEN 1 AND 10);
                     END $$;
                 """)
                 cur.execute(f"TRUNCATE {', '.join(TRUNCATE_ORDER)} RESTART IDENTITY")
+                cur.execute("""
+                    DO $$
+                    BEGIN
+                        ALTER TABLE periods ADD CONSTRAINT periods_period_number_check
+                            CHECK (period_number BETWEEN 1 AND 7);
+                        ALTER TABLE timetable_entries ADD CONSTRAINT timetable_entries_start_period_check
+                            CHECK (start_period BETWEEN 1 AND 7);
+                        ALTER TABLE timetable_entries ADD CONSTRAINT timetable_entries_end_period_check
+                            CHECK (end_period BETWEEN 1 AND 7);
+                    END $$;
+                """)
                 counts = {}
                 # parents before children
                 counts["academic_years"] = load_academic_years(cur)
