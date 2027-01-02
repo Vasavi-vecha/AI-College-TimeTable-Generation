@@ -246,14 +246,93 @@ def export_excel(version_id: int | None = None, section_id: int | None = None):
                         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
 
 
+def _run_upload_job(job_id: int, zip_path: str, record_source: str, dataset_name: str, temp_root: str):
+    """Load an uploaded snapshot and solve it without holding the HTTP request."""
+    conn = None
+    try:
+        extract_root = os.path.join(temp_root, "extracted")
+        os.makedirs(extract_root, exist_ok=True)
+        with zipfile.ZipFile(zip_path, "r") as archive:
+            for member in archive.infolist():
+                normalized = os.path.normpath(member.filename).replace("\\", "/")
+                if normalized.startswith("../") or normalized.startswith("/"):
+                    raise ValueError("ZIP contains an unsafe path")
+                archive.extract(member, extract_root)
+
+        conn = connect()
+        with conn.transaction():
+            with conn.cursor() as cur:
+                cur.execute(
+                    "UPDATE generation_jobs SET status='running', started_at=coalesce(started_at, now()) "
+                    "WHERE job_id=%s", (job_id,),
+                )
+
+        with DATASET_LOCK:
+            counts = load_uploaded_dataset(conn, extract_root, record_source)
+            ins = db_io.load_inputs(conn)
+            conn.commit()
+
+            entries, stats = solver.solve(ins)
+            violations = validate.validate(ins, entries)
+            diagnostics = {
+                "algorithm": "optimized-brute-force",
+                "dataset_source": record_source,
+                "dataset_name": dataset_name,
+                "uploaded_row_counts": counts,
+                "sessions": stats["sessions"],
+                "entries_placed": stats["entries"],
+                "attempts": stats["attempts"],
+                "backtracks": stats["backtracks"],
+                "nodes": stats.get("nodes", 0),
+                "search_result": stats["result"],
+            }
+            csv_path = None
+            if entries and not violations:
+                csv_path = db_io.emit_csv(
+                    entries,
+                    os.path.join(os.path.dirname(CSV_OUTPUT), f"timetable_{record_source}.csv"),
+                )
+
+            result = db_io.write_results(
+                conn,
+                entries,
+                stats["runtime_seconds"],
+                violations,
+                diagnostics,
+                algorithm="optimized-brute-force",
+                job_id=job_id,
+                csv_path=csv_path,
+            )
+            with conn.transaction():
+                with conn.cursor() as cur:
+                    cur.execute(
+                        "UPDATE generation_reports SET diagnostics = diagnostics || %s WHERE job_id=%s",
+                        (Jsonb({"version_id": result["version_id"], "csv_path": csv_path}), job_id),
+                    )
+        logger.info("upload job %s finished: entries=%s violations=%s", job_id, len(entries), len(violations))
+    except Exception as exc:
+        logger.exception("upload job %s failed", job_id)
+        try:
+            if conn is None:
+                conn = connect()
+            with conn.transaction():
+                with conn.cursor() as cur:
+                    cur.execute("UPDATE generation_jobs SET status='failed', finished_at=now() WHERE job_id=%s", (job_id,))
+                    cur.execute(
+                        "INSERT INTO generation_reports (job_id, diagnostics) VALUES (%s, %s)",
+                        (job_id, Jsonb({"dataset_name": dataset_name, "error": str(exc)})),
+                    )
+        except Exception:
+            logger.exception("could not mark upload job %s as failed", job_id)
+    finally:
+        if conn is not None:
+            conn.close()
+        shutil.rmtree(temp_root, ignore_errors=True)
+
+
 @app.post("/api/timetable/datasets/upload")
 def upload_dataset(file: UploadFile = File(...)):
-    """Upload a ZIP containing the institutional CSV set and solve it.
-
-    The uploaded snapshot becomes the active dataset.  The response includes the
-    generated job and version so the client can immediately display the relevant
-    timetable, or poll the job endpoint for status.
-    """
+    """Queue a ZIP dataset for automatic loading and timetable generation."""
     if not file.filename or not file.filename.lower().endswith(".zip"):
         raise HTTPException(status_code=400, detail="upload must be a ZIP file")
 
@@ -266,86 +345,38 @@ def upload_dataset(file: UploadFile = File(...)):
         with open(zip_path, "wb") as output:
             shutil.copyfileobj(file.file, output, length=1024 * 1024)
 
-        extract_root = os.path.join(temp_root, "extracted")
-        os.makedirs(extract_root, exist_ok=True)
-        with zipfile.ZipFile(zip_path, "r") as archive:
-            for member in archive.infolist():
-                normalized = os.path.normpath(member.filename).replace("\\", "/")
-                if normalized.startswith("../") or normalized.startswith("/"):
-                    raise HTTPException(status_code=400, detail="ZIP contains an unsafe path")
-                archive.extract(member, extract_root)
-
         conn = connect()
         try:
-            with DATASET_LOCK:
-                counts = load_uploaded_dataset(conn, extract_root, record_source)
-
-                with conn.transaction():
-                    with conn.cursor() as cur:
-                        cur.execute(
-                            "INSERT INTO generation_jobs (status, params) "
-                            "VALUES ('running', %s) RETURNING job_id",
-                            (Jsonb({
-                                "algorithm": "optimized-brute-force",
-                                "dataset_source": record_source,
-                                "dataset_name": file.filename,
-                            }),),
-                        )
-                        job_id = cur.fetchone()[0]
-
-                ins = db_io.load_inputs(conn)
-                entries, stats = solver.solve(ins)
-                violations = validate.validate(ins, entries)
-                diagnostics = {
-                    "algorithm": "optimized-brute-force",
-                    "dataset_source": record_source,
-                    "dataset_name": file.filename,
-                    "uploaded_row_counts": counts,
-                    "sessions": stats["sessions"],
-                    "entries_placed": stats["entries"],
-                    "attempts": stats["attempts"],
-                    "backtracks": stats["backtracks"],
-                    "nodes": stats.get("nodes", 0),
-                    "search_result": stats["result"],
-                }
-
-                csv_path = None
-                if entries and not violations:
-                    csv_path = db_io.emit_csv(
-                        entries,
-                        os.path.join(os.path.dirname(CSV_OUTPUT), f"timetable_{record_source}.csv"),
+            with conn.transaction():
+                with conn.cursor() as cur:
+                    cur.execute(
+                        "INSERT INTO generation_jobs (status, params) VALUES ('queued', %s) RETURNING job_id",
+                        (Jsonb({
+                            "algorithm": "optimized-brute-force",
+                            "dataset_source": record_source,
+                            "dataset_name": file.filename,
+                        }),),
                     )
-
-                conn.commit()
-                result = db_io.write_results(
-                    conn,
-                    entries,
-                    stats["runtime_seconds"],
-                    violations,
-                    diagnostics,
-                    algorithm="optimized-brute-force",
-                    job_id=job_id,
-                    csv_path=csv_path,
-                )
+                    job_id = cur.fetchone()[0]
         finally:
             conn.close()
 
-        response = {
+        threading.Thread(
+            target=_run_upload_job,
+            args=(job_id, zip_path, record_source, file.filename, temp_root),
+            daemon=True,
+            name=f"dataset-upload-job-{job_id}",
+        ).start()
+        return {
             "job_id": job_id,
-            "version_id": result["version_id"],
-            "status": result["status"],
+            "status": "queued",
             "dataset_source": record_source,
             "dataset_name": file.filename,
-            "uploaded_row_counts": counts,
-            "violations": violations,
-            "runtime_seconds": stats["runtime_seconds"],
-            "entries": entries,
-            "csv_path": csv_path,
         }
-        return response
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
     except zipfile.BadZipFile:
         raise HTTPException(status_code=400, detail="invalid or corrupted ZIP file")
-    finally:
+    except Exception:
         shutil.rmtree(temp_root, ignore_errors=True)
+        raise

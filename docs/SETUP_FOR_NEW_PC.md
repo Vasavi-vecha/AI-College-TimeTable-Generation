@@ -159,7 +159,47 @@ This page lists all available API endpoints and can be used to test the API with
 
 ---
 
-## 8. Generate a timetable
+## 8. Start the frontend
+
+Build and start the frontend container:
+
+```cmd
+docker compose up -d --build frontend
+```
+
+Open the application at:
+
+```text
+http://localhost:5173
+```
+
+The frontend shows the API connection status and provides the dataset upload, timetable generation, timetable views, and Excel export controls.
+
+---
+
+## 9. Upload a dataset and generate automatically
+
+Create a ZIP file containing the institutional CSV files. The ZIP should contain the files from [datasets/institutional](../datasets/institutional), including `academic_year.csv`, `departments.csv`, `faculty.csv`, `subjects.csv`, `sections.csv`, `rooms.csv`, and `periods.csv`.
+
+You can upload the ZIP from the frontend by selecting **Upload a dataset** and clicking **Upload and generate**. The backend queues the upload, loads the dataset, runs the solver, and the frontend automatically polls the job and displays the generated timetable.
+
+The same workflow can be started from Command Prompt:
+
+```cmd
+curl -X POST -F "file=@C:\path\to\institutional-dataset.zip" http://localhost:8000/api/timetable/datasets/upload
+```
+
+The response contains a `job_id`. Check processing status by replacing `1` with that ID:
+
+```cmd
+curl http://localhost:8000/api/timetable/jobs/1
+```
+
+Wait until the status is `succeeded`. A status of `infeasible` means the uploaded requirements cannot all fit in the configured periods, rooms, or faculty availability; the response includes `violations` and `diagnostics` explaining the result.
+
+---
+
+## 10. Generate a timetable from the currently loaded dataset
 
 Start a generation job:
 
@@ -170,7 +210,7 @@ curl -X POST http://localhost:8000/api/timetable/generate
 The response contains a `job_id`, for example:
 
 ```json
-{"job_id":1,"status":"queued","algorithm":"brute-force"}
+{"job_id":1,"status":"queued","algorithm":"optimized-brute-force"}
 ```
 
 Check the job status by replacing `1` with the returned job ID:
@@ -189,7 +229,7 @@ If the status is `queued` or `running`, check again after a few seconds.
 
 ---
 
-## 9. Download the formatted Excel timetable
+## 11. Download the formatted Excel timetable
 
 After generation succeeds, run:
 
@@ -213,7 +253,7 @@ The workbook contains one worksheet per section and includes the timetable grid 
 
 ---
 
-## 10. View timetable data directly
+## 12. View timetable data directly
 
 Master timetable:
 
